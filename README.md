@@ -1606,4 +1606,4 @@ This system is designed to help with:
 For more information, visit our [website](https://your-website.com) or contact us at info@yourcompany.com.
 
 ---
-*Last updated: December 2023*
+*Last updated: December 2025*
