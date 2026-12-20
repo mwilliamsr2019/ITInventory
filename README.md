@@ -98,6 +98,10 @@ To remove the database volume and reset all data:
 docker compose down -v
 ```
 
+### Native Server Installation (Non-Docker)
+
+The following steps are for installing directly on a server with Apache or Nginx and MariaDB. For a containerized installation, use the Docker Quick Start above.
+
 ### 1. Clone the Repository
 ```bash
 git clone https://github.com/mwilliamsr2019/ITInventory.git
@@ -113,11 +117,58 @@ sudo chown -R www-data:www-data .
 ```bash
 sudo mysql -u root -p <<'SQL'
 CREATE DATABASE it_inventory CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
-CREATE USER 'inventory_user'@'localhost' IDENTIFIED BY 'your_secure_password_here';
+CREATE USER 'inventory_user'@'localhost' IDENTIFIED BY 'replace_with_a_strong_password';
 GRANT SELECT, INSERT, UPDATE, DELETE, CREATE, ALTER, INDEX ON it_inventory.* TO 'inventory_user'@'localhost';
 FLUSH PRIVILEGES;
 SQL
 ```
+
+#### Configure the Native PHP Environment
+
+PHP does not load `.env` files automatically. Keep the database credentials outside the web root in a protected environment file:
+
+```bash
+sudo install -d -o root -g www-data -m 750 /etc/it-inventory
+sudo touch /etc/it-inventory/it-inventory.env
+sudo chown root:www-data /etc/it-inventory/it-inventory.env
+sudo chmod 640 /etc/it-inventory/it-inventory.env
+sudoedit /etc/it-inventory/it-inventory.env
+```
+
+Add the following settings, replacing the password with the same value used when creating the MariaDB user. Set `SESSION_COOKIE_SECURE=true` when the site is served over HTTPS.
+
+```ini
+DB_HOST=localhost
+DB_NAME=it_inventory
+DB_USER=inventory_user
+DB_PASS="replace_with_the_same_strong_password"
+DB_CHARSET=utf8mb4
+SESSION_COOKIE_SECURE=true
+```
+
+Before the `DB_*` constants are defined in `config/database.php`, add this loader. It loads the protected file for native installs while preserving environment variables supplied by Docker or the server:
+
+```php
+$environmentFile = '/etc/it-inventory/it-inventory.env';
+if (is_file($environmentFile)) {
+    if (!is_readable($environmentFile)) {
+        throw new RuntimeException('Environment file is unreadable');
+    }
+
+    $environment = parse_ini_file($environmentFile, false, INI_SCANNER_RAW);
+    if ($environment === false) {
+        throw new RuntimeException('Unable to parse environment file');
+    }
+
+    foreach ($environment as $name => $value) {
+        if (getenv($name) === false || getenv($name) === '') {
+            putenv($name . '=' . (string)$value);
+        }
+    }
+}
+```
+
+The Apache/PHP-FPM account must be able to read the file. On Debian/Ubuntu this is commonly `www-data`; use the correct group for your server.
 
 #### Import Database Schema
 ```bash
@@ -130,11 +181,11 @@ mysql -u inventory_user -p it_inventory -e "SHOW TABLES;"
 
 ### 3. Configuration
 
-The repository includes `config/database.php`, which reads `DB_HOST`, `DB_NAME`, `DB_USER`, `DB_PASS`, and `DB_CHARSET` from the PHP process environment. For manual deployments, configure these variables in the Apache or PHP-FPM service environment. Docker Compose reads them from `.env`.
+The repository includes `config/database.php`, which reads `DB_HOST`, `DB_NAME`, `DB_USER`, `DB_PASS`, and `DB_CHARSET` from the PHP process environment. For native installations, follow the environment-file and configuration-loader steps above. Docker Compose reads its variables from the project `.env` file and passes them to the application container.
 
 Set `LDAP_ENCRYPTION_KEY` in the PHP process environment before saving directory bind credentials. See [LDAP and Directory Authentication](#ldap-and-directory-authentication).
 
-After importing `sql/schema.sql` and configuring database access, provision the first administrator from a terminal with `php setup.php`. The command is CLI-only, prompts for account details and a strong password, and refuses to create another administrator when an active one already exists. Existing installations should rotate any password that may have used the former shipped default before exposing the application.
+After importing `sql/schema.sql` and configuring database access, provision the first administrator from the application directory with `sudo -u www-data php ./setup.php` (replace `www-data` with the PHP service account on your server). The command is CLI-only, prompts for account details and a strong password, and refuses to create another administrator when an active one already exists. Existing installations should rotate any password that may have used the former shipped default before exposing the application.
 
 ### 🌐 4. Web Server Configuration
 
