@@ -75,7 +75,8 @@ CREATE TABLE IF NOT EXISTS inventory_items (
     purchase_date DATE NULL,
     purchase_cost DECIMAL(10,2) NULL,
     vendor VARCHAR(100) NULL,
-    status ENUM('active', 'retired', 'excess', 'repair') DEFAULT 'active',
+    status ENUM('active', 'retired', 'excess', 'repair', 'deleted') DEFAULT 'active',
+    deleted_at DATETIME NULL,
     created_by INT NOT NULL,
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
     updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
@@ -94,13 +95,15 @@ CREATE TABLE IF NOT EXISTS audit_log (
     id INT AUTO_INCREMENT PRIMARY KEY,
     table_name VARCHAR(50) NOT NULL,
     record_id INT NOT NULL,
-    action ENUM('insert', 'update', 'delete') NOT NULL,
+    action ENUM('insert', 'update', 'delete', 'login', 'logout', 'import', 'export', 'password_reset') NOT NULL,
     old_values JSON NULL,
     new_values JSON NULL,
     user_id INT NOT NULL,
     timestamp TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
     ip_address VARCHAR(45),
     user_agent TEXT,
+    request_method VARCHAR(10) NULL,
+    request_uri TEXT NULL,
     FOREIGN KEY (user_id) REFERENCES users(id),
     INDEX idx_audit_table_record (table_name, record_id),
     INDEX idx_audit_user (user_id),
@@ -122,7 +125,7 @@ CREATE TABLE IF NOT EXISTS user_sessions (
 );
 
 -- Insert default locations
-INSERT INTO locations (name, description) VALUES
+INSERT IGNORE INTO locations (name, description) VALUES
 ('Main Office', 'Primary office location'),
 ('Data Center', 'Primary data center'),
 ('Remote Office 1', 'First remote office location'),
@@ -130,16 +133,17 @@ INSERT INTO locations (name, description) VALUES
 ('Storage Facility', 'Equipment storage facility');
 
 -- Insert default groups
-INSERT INTO groups (name, description) VALUES
+INSERT IGNORE INTO groups (name, description) VALUES
 ('Administrators', 'System administrators with full access'),
 ('IT Managers', 'IT managers with elevated privileges'),
 ('IT Staff', 'Regular IT staff members'),
 ('Viewers', 'Read-only access users');
 
 -- Insert default admin user (password: admin123)
-INSERT INTO users (username, password_hash, email, first_name, last_name, role) VALUES
-('admin', '$2y$10$92IXUNpkjO0rOQ5byMi.Ye4oKoEa3Ro9llC/.og/at2.uheWG/igi', 'admin@example.com', 'System', 'Administrator', 'admin');
+INSERT INTO users (username, password_hash, email, first_name, last_name, role)
+VALUES ('admin', '$2y$10$OKcMmxbnl8GQwRkHA39WVuUgVRhHaURxYxBvDo06DJc3aV0vqNvLe', 'admin@example.com', 'System', 'Administrator', 'admin')
+ON DUPLICATE KEY UPDATE updated_at = updated_at;
 
 -- Insert admin into administrators group
-INSERT INTO user_groups (user_id, group_id) 
+INSERT IGNORE INTO user_groups (user_id, group_id)
 SELECT u.id, g.id FROM users u, groups g WHERE u.username = 'admin' AND g.name = 'Administrators';

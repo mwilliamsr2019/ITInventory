@@ -141,7 +141,9 @@ function validatePassword(string $password, array $rules = []): array {
  */
 function generateCSRFToken(): string {
     if (session_status() === PHP_SESSION_NONE) {
-        throw new RuntimeException("Session must be started before generating CSRF token");
+        if (!session_start()) {
+            throw new RuntimeException("Failed to start session");
+        }
     }
     
     if (!isset($_SESSION[CSRF_TOKEN_NAME])) {
@@ -272,7 +274,7 @@ function logAudit(string $tableName, $recordId, string $action, ?array $oldValue
         $newValuesJson = $newValues !== null ? json_encode($newValues, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES) : null;
         
         // Validate action
-        $validActions = ['insert', 'update', 'delete', 'login', 'logout', 'import', 'export'];
+        $validActions = ['insert', 'update', 'delete', 'login', 'logout', 'import', 'export', 'password_reset'];
         if (!in_array(strtolower($action), $validActions)) {
             throw new InvalidArgumentException("Invalid audit action: $action");
         }
@@ -751,17 +753,9 @@ function validatePropertyNumber(string $propertyNumber, int $maxLength = 100, ?s
  * @param string $useCase Use case to validate
  * @return array Validation result
  */
-function validateUseCase(string $useCase): array {
+function validateUseCase(string $useCase): bool {
     $validUseCases = ['Desktop', 'Laptop', 'Server', 'Network Equipment', 'Storage System', 'Development'];
-    
-    if (!in_array($useCase, $validUseCases)) {
-        return [
-            'valid' => false,
-            'errors' => ["Invalid use case. Allowed: " . implode(', ', $validUseCases)]
-        ];
-    }
-    
-    return ['valid' => true, 'errors' => []];
+    return in_array($useCase, $validUseCases, true);
 }
 
 /**

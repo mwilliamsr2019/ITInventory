@@ -26,7 +26,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         if ($result['success']) {
             $success = $result['message'];
             if (!empty($result['errors'])) {
-                $error = 'Import completed with errors:<br>' . implode('<br>', $result['errors']);
+                $error = 'Import completed with errors:<br>' . implode('<br>', array_map('sanitizeInput', $result['errors']));
             }
         } else {
             $error = $result['message'];

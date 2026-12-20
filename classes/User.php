@@ -156,7 +156,13 @@ class User {
                     $group = $stmt->fetch();
                     
                     if ($group) {
-                        $user_id = $this->db->getConnection()->lastInsertId();
+                        $stmt = $this->db->prepare("SELECT id FROM users WHERE username = ?");
+                        $stmt->execute([$username]);
+                        $ldapUser = $stmt->fetch();
+                        if (!$ldapUser) {
+                            continue;
+                        }
+                        $user_id = (int)$ldapUser['id'];
                         $stmt = $this->db->prepare("INSERT INTO user_groups (user_id, group_id) VALUES (?, ?)");
                         $stmt->execute([$user_id, $group['id']]);
                     }
@@ -346,6 +352,23 @@ class User {
         $allowedFields = ['email', 'first_name', 'last_name'];
         $updates = [];
         $params = [];
+
+        if (isset($data['email'])) {
+            if (!validateEmail($data['email'])) {
+                return ['success' => false, 'message' => 'Invalid email address'];
+            }
+            $stmt = $this->db->prepare("SELECT COUNT(*) FROM users WHERE email = ? AND id != ?");
+            $stmt->execute([$data['email'], $userId]);
+            if ($stmt->fetchColumn() > 0) {
+                return ['success' => false, 'message' => 'Email already exists'];
+            }
+        }
+
+        foreach (['first_name', 'last_name'] as $field) {
+            if (isset($data[$field]) && trim($data[$field]) === '') {
+                return ['success' => false, 'message' => "Field '$field' is required"];
+            }
+        }
         
         foreach ($allowedFields as $field) {
             if (isset($data[$field])) {

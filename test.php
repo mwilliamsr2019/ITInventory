@@ -1,5 +1,8 @@
 <?php
 // Basic functionality test script for IT Inventory Management System
+if (session_status() === PHP_SESSION_NONE) {
+    session_start();
+}
 
 require_once 'config/database.php';
 require_once 'includes/db_connect.php';

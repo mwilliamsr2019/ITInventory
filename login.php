@@ -85,7 +85,7 @@ setNoCacheHeaders();
                         
                         <div class="mt-3 text-center">
                             <small class="text-muted">
-                                Default login: admin / password
+                                Default login: admin / admin123
                             </small>
                         </div>
                     </div>

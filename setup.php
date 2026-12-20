@@ -2,15 +2,17 @@
 // Database setup script for IT Inventory Management System
 // This script should be run once to set up the database and initial data
 
-require_once 'config/database.php';
-require_once 'includes/db_connect.php';
+require_once __DIR__ . '/config/database.php';
+require_once __DIR__ . '/includes/db_connect.php';
 
 echo "IT Inventory Management System - Database Setup\n";
 echo "================================================\n\n";
 
 try {
     // Create database connection without selecting database
-    $pdo = new PDO("mysql:host=" . DB_HOST . ";charset=" . DB_CHARSET, DB_USER, DB_PASS);
+    $pdo = new PDO("mysql:host=" . DB_HOST . ";charset=" . DB_CHARSET, DB_USER, DB_PASS, [
+        PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION
+    ]);
     $pdo->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
     
     // Create database if it doesn't exist
@@ -23,7 +25,7 @@ try {
     
     // Read and execute schema file
     echo "Creating database schema...\n";
-    $schema = file_get_contents('sql/schema.sql');
+    $schema = file_get_contents(__DIR__ . '/sql/schema.sql');
     
     // Remove comments and split into individual statements
     $schema = preg_replace('/--.*$/m', '', $schema);

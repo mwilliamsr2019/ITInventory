@@ -98,6 +98,13 @@ function createUser($data) {
     $role = sanitizeInput($data['role']);
     $authType = sanitizeInput($data['auth_type'] ?? 'local');
     $isActive = isset($data['is_active']) ? 1 : 0;
+
+    if (!in_array($role, ['admin', 'manager', 'user'], true)) {
+        return ['success' => false, 'message' => 'Invalid role'];
+    }
+    if (!in_array($authType, ['local', 'ldap', 'sssd'], true)) {
+        return ['success' => false, 'message' => 'Invalid authentication type'];
+    }
     
     // Validate email
     if (!validateEmail($email)) {
@@ -198,6 +205,10 @@ function updateUser($data) {
     $lastName = sanitizeInput($data['last_name']);
     $role = sanitizeInput($data['role']);
     $isActive = isset($data['is_active']) ? 1 : 0;
+
+    if (!in_array($role, ['admin', 'manager', 'user'], true)) {
+        return ['success' => false, 'message' => 'Invalid role'];
+    }
     
     // Validate email
     if (!validateEmail($email)) {
