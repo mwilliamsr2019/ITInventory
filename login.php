@@ -8,7 +8,8 @@ if (User::isLoggedIn()) {
     redirect('dashboard.php');
 }
 
-$error = '';
+$error = $_SESSION['auth_error'] ?? '';
+unset($_SESSION['auth_error']);
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     // Validate CSRF token
@@ -57,7 +58,7 @@ setNoCacheHeaders();
                         </div>
                         
                         <?php if ($error): ?>
-                            <div class="alert alert-danger"><?php echo $error; ?></div>
+                            <div class="alert alert-danger"><?php echo sanitizeInput($error); ?></div>
                         <?php endif; ?>
                         
                         <form method="POST" id="loginForm">
@@ -82,6 +83,12 @@ setNoCacheHeaders();
                                 <button type="submit" class="btn btn-primary">Sign In</button>
                             </div>
                         </form>
+
+                        <?php if (OKTA_ENABLED): ?>
+                            <div class="d-grid mt-3">
+                                <a href="okta_login.php" class="btn btn-outline-primary">Sign in with Okta</a>
+                            </div>
+                        <?php endif; ?>
                         
                     </div>
                 </div>

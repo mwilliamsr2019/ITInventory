@@ -59,6 +59,25 @@ class User {
         $this->incrementFailedAttempts($username);
         return ['success' => false, 'message' => 'Invalid username or password'];
     }
+
+    public function authenticateOkta(string $email): bool {
+        $stmt = $this->db->prepare("
+            SELECT * FROM users
+            WHERE email = ? AND auth_type = 'okta' AND is_active = 1
+            LIMIT 1
+        ");
+        $stmt->execute([$email]);
+        $user = $stmt->fetch();
+
+        if (!$user) {
+            return false;
+        }
+
+        $this->setUserData($user);
+        $this->updateLastLogin($user['id']);
+        $this->createSession($user['id']);
+        return true;
+    }
     
     private function authenticateLocal($username, $password) {
         $stmt = $this->db->prepare("SELECT * FROM users WHERE username = ? AND auth_type = 'local' AND is_active = 1");

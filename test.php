@@ -7,6 +7,9 @@ require_once 'includes/db_connect.php';
 require_once 'includes/functions.php';
 require_once 'classes/User.php';
 require_once 'classes/Inventory.php';
+if (file_exists(__DIR__ . '/vendor/autoload.php')) {
+    require_once __DIR__ . '/vendor/autoload.php';
+}
 
 echo "IT Inventory Management System - Functionality Test\n";
 echo "===================================================\n\n";
@@ -62,6 +65,8 @@ test("Database host configured", defined('DB_HOST') && !empty(DB_HOST));
 test("Database name configured", defined('DB_NAME') && !empty(DB_NAME));
 test("Session timeout configured", defined('SESSION_TIMEOUT') && SESSION_TIMEOUT > 0);
 test("Password minimum length configured", defined('PASSWORD_MIN_LENGTH') && PASSWORD_MIN_LENGTH > 0);
+test("Okta sign-in configuration flag defined", defined('OKTA_ENABLED'));
+test("Okta OIDC client dependency is installed", class_exists('Jumbojett\\OpenIDConnectClient'));
 echo "\n";
 
 // Test 3: Utility Functions
@@ -103,6 +108,7 @@ echo "4. User Class Tests\n";
 echo "-------------------\n";
 test("User class exists", class_exists('User'));
 test("User authentication method exists", method_exists('User', 'authenticate'));
+test("Okta authentication method exists", method_exists('User', 'authenticateOkta'));
 test("User logout method exists", method_exists('User', 'logout'));
 test("isLoggedIn method exists", method_exists('User', 'isLoggedIn'));
 echo "\n";
@@ -174,7 +180,10 @@ $requiredFiles = [
     'classes/User.php',
     'classes/Inventory.php',
     'classes/DirectoryConfig.php',
+    'classes/OktaOIDC.php',
     'login.php',
+    'okta_login.php',
+    'okta_callback.php',
     'dashboard.php',
     'inventory.php',
     'add_item.php',
@@ -188,6 +197,10 @@ $requiredFiles = [
     'logout.php',
     'setup.php',
     'sql/schema.sql',
+    'sql/migrations/2026-12-20-add-okta-auth-type.sql',
+    'composer.json',
+    'composer.lock',
+    'okta_piv.md',
     'assets/css/style.css',
     'README.md'
 ];
@@ -200,9 +213,10 @@ echo "\n";
 // Test 9: PHP Version and Extensions
 echo "9. PHP Environment Tests\n";
 echo "------------------------\n";
-test("PHP version >= 7.4", PHP_VERSION_ID >= 70400);
+test("PHP version >= 8.3", PHP_VERSION_ID >= 80300);
 test("PDO extension loaded", extension_loaded('pdo'));
 test("PDO MySQL extension loaded", extension_loaded('pdo_mysql'));
+test("cURL extension loaded", extension_loaded('curl'));
 test("JSON extension loaded", extension_loaded('json'));
 test("Session extension loaded", extension_loaded('session'));
 echo "\n";
@@ -222,7 +236,7 @@ if ($testsPassed === $testsTotal) {
 } else {
     echo "\n⚠️  Some tests failed. Please review the errors above.\n";
     echo "Common issues:\n";
-    echo "- Database connection: Check credentials in config/database.php\n";
+    echo "- Database connection: Check the environment variables or protected environment file\n";
     echo "- Missing files: Ensure all files were uploaded correctly\n";
     echo "- PHP extensions: Install required PHP extensions\n";
     echo "- Database schema: Import sql/schema.sql before provisioning the first administrator\n";

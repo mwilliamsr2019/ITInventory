@@ -31,7 +31,10 @@ $requiredFiles = [
     'classes/User.php',
     'classes/Inventory.php',
     'classes/DirectoryConfig.php',
+    'classes/OktaOIDC.php',
     'login.php',
+    'okta_login.php',
+    'okta_callback.php',
     'dashboard.php',
     'inventory.php',
     'add_item.php',
@@ -45,8 +48,12 @@ $requiredFiles = [
     'logout.php',
     'setup.php',
     'sql/schema.sql',
+    'sql/migrations/2026-12-20-add-okta-auth-type.sql',
+    'composer.json',
+    'composer.lock',
     'assets/css/style.css',
-    'README.md'
+    'README.md',
+    'okta_piv.md'
 ];
 
 foreach ($requiredFiles as $file) {
@@ -83,7 +90,10 @@ $phpFiles = [
     'classes/User.php',
     'classes/Inventory.php',
     'classes/DirectoryConfig.php',
+    'classes/OktaOIDC.php',
     'login.php',
+    'okta_login.php',
+    'okta_callback.php',
     'dashboard.php',
     'inventory.php',
     'add_item.php',
@@ -236,6 +246,7 @@ if (defined('UPLOAD_MAX_SIZE')) {
     test("Upload max size > 0", UPLOAD_MAX_SIZE > 0);
     test("Upload max size <= 50MB", UPLOAD_MAX_SIZE <= 50 * 1024 * 1024);
 }
+test("cURL extension loaded for OIDC", extension_loaded('curl'));
 echo "\n";
 
 // Summary
@@ -249,7 +260,7 @@ if ($testsPassed === $testsTotal) {
     echo "\nThe system appears to be properly structured and ready for deployment.\n";
     echo "Next steps:\n";
     echo "1. Set up your MariaDB/MySQL database\n";
-    echo "2. Update config/database.php with your database credentials\n";
+    echo "2. Set credentials in the process environment or /etc/it-inventory/it-inventory.env\n";
     echo "3. Import sql/schema.sql and run 'php setup.php' to provision the first administrator\n";
     echo "4. Configure your web server to point to this directory\n";
     echo "5. Access the application at https://your-domain/login.php\n";
@@ -259,6 +270,6 @@ if ($testsPassed === $testsTotal) {
     echo "- Missing files: Ensure all files were uploaded correctly\n";
     echo "- PHP syntax errors: Check for syntax errors in PHP files\n";
     echo "- Missing functions: Ensure all required functions are defined\n";
-    echo "- Configuration issues: Check config/database.php settings\n";
+    echo "- Configuration issues: Check your environment variables or protected environment file\n";
 }
 ?>

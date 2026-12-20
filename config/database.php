@@ -1,5 +1,23 @@
 <?php
 // Database configuration. Values may be overridden with environment variables.
+$environmentFile = getenv('ITINVENTORY_ENV_FILE') ?: '/etc/it-inventory/it-inventory.env';
+if (is_file($environmentFile)) {
+    if (!is_readable($environmentFile)) {
+        throw new RuntimeException('Environment file is unreadable');
+    }
+
+    $environment = parse_ini_file($environmentFile, false, INI_SCANNER_RAW);
+    if ($environment === false) {
+        throw new RuntimeException('Unable to parse environment file');
+    }
+
+    foreach ($environment as $name => $value) {
+        if (getenv($name) === false || getenv($name) === '') {
+            putenv($name . '=' . (string)$value);
+        }
+    }
+}
+
 if (!defined('DB_HOST')) define('DB_HOST', getenv('DB_HOST') ?: 'localhost');
 if (!defined('DB_NAME')) define('DB_NAME', getenv('DB_NAME') ?: 'it_inventory');
 if (!defined('DB_USER')) define('DB_USER', getenv('DB_USER') ?: 'inventory_user');
@@ -13,6 +31,11 @@ if (!defined('LDAP_PORT')) define('LDAP_PORT', (int)(getenv('LDAP_PORT') ?: 389)
 if (!defined('LDAP_BASE_DN')) define('LDAP_BASE_DN', getenv('LDAP_BASE_DN') ?: '');
 if (!defined('LDAP_BIND_DN')) define('LDAP_BIND_DN', getenv('LDAP_BIND_DN') ?: '');
 if (!defined('LDAP_BIND_PASS')) define('LDAP_BIND_PASS', getenv('LDAP_BIND_PASS') ?: '');
+if (!defined('OKTA_ENABLED')) define('OKTA_ENABLED', filter_var(getenv('OKTA_ENABLED') ?: false, FILTER_VALIDATE_BOOLEAN));
+if (!defined('OKTA_ISSUER')) define('OKTA_ISSUER', getenv('OKTA_ISSUER') ?: '');
+if (!defined('OKTA_CLIENT_ID')) define('OKTA_CLIENT_ID', getenv('OKTA_CLIENT_ID') ?: '');
+if (!defined('OKTA_CLIENT_SECRET')) define('OKTA_CLIENT_SECRET', getenv('OKTA_CLIENT_SECRET') ?: '');
+if (!defined('OKTA_REDIRECT_URI')) define('OKTA_REDIRECT_URI', getenv('OKTA_REDIRECT_URI') ?: '');
 
 // Session configuration
 if (!defined('SESSION_TIMEOUT')) define('SESSION_TIMEOUT', 3600);

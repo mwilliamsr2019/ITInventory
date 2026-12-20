@@ -14,6 +14,7 @@ A web-based IT asset inventory application built with PHP, MariaDB, and Bootstra
 - [Usage Guide](#usage-guide)
 - [CSV Format](#csv-format)
 - [LDAP and Directory Authentication](#ldap-and-directory-authentication)
+- [Okta and PIV Authentication](okta_piv.md)
 - [Security](#security-considerations)
 - [Troubleshooting](#troubleshooting-guide)
 - [API Status](#api-status)
@@ -32,6 +33,7 @@ A web-based IT asset inventory application built with PHP, MariaDB, and Bootstra
 ### Accounts and Authentication
 - Local authentication with password hashing, password validation, and failed-login lockout.
 - LDAP/Active Directory authentication configured by an administrator; supports LDAP, LDAPS, and StartTLS.
+- Optional Okta OIDC single sign-on, with PIV authentication enforced by Okta policy.
 - Admin, manager, and user roles; user management and directory settings are admin-only. User groups and LDAP group mapping are supported.
 - Database-backed sessions with a configurable timeout.
 
@@ -53,7 +55,7 @@ A web-based IT asset inventory application built with PHP, MariaDB, and Bootstra
 
 The included Docker configuration uses PHP 8.3 with Apache and MariaDB 11.4. This is the tested deployment.
 
-For a manual deployment, use PHP 8.3, a web server with PHP support, and MariaDB 11.4. Required PHP extensions include PDO MySQL, OpenSSL, Sodium, sessions, and Fileinfo. The LDAP extension is required for directory authentication.
+For a manual deployment, use PHP 8.3, a web server with PHP support, and MariaDB 11.4. Required PHP extensions include PDO MySQL, cURL, OpenSSL, Sodium, sessions, and Fileinfo. The LDAP extension is required for directory authentication.
 
 The browser must support JavaScript and cookies.
 
@@ -106,6 +108,7 @@ The following steps are for installing directly on a server with Apache or Nginx
 ```bash
 git clone https://github.com/mwilliamsr2019/ITInventory.git
 cd ITInventory
+composer install --no-dev --optimize-autoloader
 
 # Set proper ownership (replace www-data with your web server user)
 sudo chown -R www-data:www-data .
@@ -146,29 +149,7 @@ DB_CHARSET=utf8mb4
 SESSION_COOKIE_SECURE=true
 ```
 
-Before the `DB_*` constants are defined in `config/database.php`, add this loader. It loads the protected file for native installs while preserving environment variables supplied by Docker or the server:
-
-```php
-$environmentFile = '/etc/it-inventory/it-inventory.env';
-if (is_file($environmentFile)) {
-    if (!is_readable($environmentFile)) {
-        throw new RuntimeException('Environment file is unreadable');
-    }
-
-    $environment = parse_ini_file($environmentFile, false, INI_SCANNER_RAW);
-    if ($environment === false) {
-        throw new RuntimeException('Unable to parse environment file');
-    }
-
-    foreach ($environment as $name => $value) {
-        if (getenv($name) === false || getenv($name) === '') {
-            putenv($name . '=' . (string)$value);
-        }
-    }
-}
-```
-
-The Apache/PHP-FPM account must be able to read the file. On Debian/Ubuntu this is commonly `www-data`; use the correct group for your server.
+`config/database.php` loads this file automatically if it exists, while allowing process environment variables to take precedence. `ITINVENTORY_ENV_FILE` can override the file path. The Apache/PHP-FPM account must be able to read the file; on Debian/Ubuntu this is commonly `www-data`.
 
 #### Import Database Schema
 ```bash
@@ -181,11 +162,13 @@ mysql -u inventory_user -p it_inventory -e "SHOW TABLES;"
 
 ### 3. Configuration
 
-The repository includes `config/database.php`, which reads `DB_HOST`, `DB_NAME`, `DB_USER`, `DB_PASS`, and `DB_CHARSET` from the PHP process environment. For native installations, follow the environment-file and configuration-loader steps above. Docker Compose reads its variables from the project `.env` file and passes them to the application container.
+The repository includes `config/database.php`, which reads `DB_HOST`, `DB_NAME`, `DB_USER`, `DB_PASS`, `DB_CHARSET`, and optional authentication settings from the PHP process environment or the protected native environment file. Docker Compose reads its variables from the project `.env` file and passes them to the application container.
 
 Set `LDAP_ENCRYPTION_KEY` in the PHP process environment before saving directory bind credentials. See [LDAP and Directory Authentication](#ldap-and-directory-authentication).
 
 After importing `sql/schema.sql` and configuring database access, provision the first administrator from the application directory with `sudo -u www-data php ./setup.php` (replace `www-data` with the PHP service account on your server). The command is CLI-only, prompts for account details and a strong password, and refuses to create another administrator when an active one already exists. Existing installations should rotate any password that may have used the former shipped default before exposing the application.
+
+For Okta single sign-on and PIV enforcement, follow [Okta and PIV Authentication](okta_piv.md). Okta requires the existing database to be migrated before using the new authentication type.
 
 ### 🌐 4. Web Server Configuration
 

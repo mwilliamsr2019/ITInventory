@@ -104,7 +104,11 @@ function createUser($data) {
     if (!in_array($role, ['admin', 'manager', 'user'], true)) {
         return ['success' => false, 'message' => 'Invalid role'];
     }
-    if (!in_array($authType, ['local', 'ldap', 'sssd'], true)) {
+    $allowedAuthTypes = ['local', 'ldap', 'sssd'];
+    if (OKTA_ENABLED) {
+        $allowedAuthTypes[] = 'okta';
+    }
+    if (!in_array($authType, $allowedAuthTypes, true)) {
         return ['success' => false, 'message' => 'Invalid authentication type'];
     }
     if ($authType === 'ldap' && empty($directorySettings['enabled'])) {
@@ -522,6 +526,9 @@ function resetUserPassword($data) {
                                         <option value="local">Local</option>
                                         <?php if ($directorySettings['enabled']): ?>
                                             <option value="ldap">Active Directory / LDAP</option>
+                                        <?php endif; ?>
+                                        <?php if (OKTA_ENABLED): ?>
+                                            <option value="okta">Okta OIDC</option>
                                         <?php endif; ?>
                                     </select>
                                 </div>

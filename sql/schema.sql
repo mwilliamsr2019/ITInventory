@@ -13,7 +13,7 @@ CREATE TABLE IF NOT EXISTS users (
     email VARCHAR(100) UNIQUE NOT NULL,
     first_name VARCHAR(50) NOT NULL,
     last_name VARCHAR(50) NOT NULL,
-    auth_type ENUM('local', 'ldap', 'sssd') DEFAULT 'local',
+    auth_type ENUM('local', 'ldap', 'sssd', 'okta') DEFAULT 'local',
     role ENUM('admin', 'manager', 'user') DEFAULT 'user',
     is_active BOOLEAN DEFAULT TRUE,
     last_login DATETIME NULL,
