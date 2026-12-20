@@ -179,6 +179,7 @@ $requiredFiles = [
     'inventory.php',
     'add_item.php',
     'edit_item.php',
+    'view_item.php',
     'import.php',
     'export.php',
     'users.php',
