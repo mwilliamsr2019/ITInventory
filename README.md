@@ -33,7 +33,7 @@ A web-based IT asset inventory application built with PHP, MariaDB, and Bootstra
 ### Accounts and Authentication
 - Local authentication with password hashing, password validation, and failed-login lockout.
 - LDAP/Active Directory authentication configured by an administrator; supports LDAP, LDAPS, and StartTLS.
-- Optional Okta OIDC single sign-on, with PIV authentication enforced by Okta policy.
+- Optional [Okta OIDC single sign-on](okta_piv.md), with PIV authentication enforced by Okta policy.
 - Administrators can configure Okta OIDC from User Management; the client secret is encrypted in the database.
 - Admin, manager, and user roles; user management and directory settings are admin-only. User groups and LDAP group mapping are supported.
 - Database-backed sessions with a configurable timeout.
