@@ -80,13 +80,13 @@ max_connections = 200
 ### Docker Quick Start
 ```bash
 cp .env.example .env
-# Edit .env and set DB_PASS and MYSQL_ROOT_PASSWORD.
+# Edit .env and set unique, strong DB_PASS and MYSQL_ROOT_PASSWORD values.
 # For directory authentication, also set LDAP_ENCRYPTION_KEY (see below).
 docker compose up --build -d
+docker compose exec app php setup.php
 ```
 
-Open `http://localhost:8080/login.php`. The default login is `admin` / `admin123`.
-Change the default password immediately after login.
+The setup command interactively creates the first administrator and does not display or store its password in plaintext. Open `http://localhost:8080/login.php` to sign in. The application port is bound to loopback and is intended for local access.
 
 To stop the stack:
 ```bash
@@ -134,6 +134,8 @@ The repository includes `config/database.php`, which reads `DB_HOST`, `DB_NAME`,
 
 Set `LDAP_ENCRYPTION_KEY` in the PHP process environment before saving directory bind credentials. See [LDAP and Directory Authentication](#ldap-and-directory-authentication).
 
+After importing `sql/schema.sql` and configuring database access, provision the first administrator from a terminal with `php setup.php`. The command is CLI-only, prompts for account details and a strong password, and refuses to create another administrator when an active one already exists. Existing installations should rotate any password that may have used the former shipped default before exposing the application.
+
 ### 🌐 4. Web Server Configuration
 
 #### Apache Configuration
@@ -147,7 +149,6 @@ Create `/etc/apache2/sites-available/it-inventory.conf`:
     Header always set X-Content-Type-Options "nosniff"
     Header always set X-Frame-Options "DENY"
     Header always set X-XSS-Protection "1; mode=block"
-    Header always set Strict-Transport-Security "max-age=31536000; includeSubDomains"
     Header always set Content-Security-Policy "default-src 'self'; script-src 'self' 'unsafe-inline' cdn.jsdelivr.net; style-src 'self' 'unsafe-inline' cdn.jsdelivr.net; font-src 'self' cdn.jsdelivr.net;"
     
     # Hide server information
@@ -201,7 +202,6 @@ server {
     add_header X-Content-Type-Options "nosniff" always;
     add_header X-Frame-Options "DENY" always;
     add_header X-XSS-Protection "1; mode=block" always;
-    add_header Strict-Transport-Security "max-age=31536000; includeSubDomains" always;
     add_header Content-Security-Policy "default-src 'self'; script-src 'self' 'unsafe-inline' cdn.jsdelivr.net; style-src 'self' 'unsafe-inline' cdn.jsdelivr.net; font-src 'self' cdn.jsdelivr.net;" always;
     
     # Hide nginx version
@@ -314,25 +314,24 @@ sudo certbot --nginx -d inventory.yourdomain.com   # For Nginx
 #### Manual SSL Configuration
 Update your web server configuration to include SSL settings and redirect HTTP to HTTPS.
 
+The included Compose stack serves HTTP only and binds its application port to `127.0.0.1`. For production, keep that port private, place the application behind a TLS-terminating reverse proxy, redirect public HTTP traffic to HTTPS, and set `SESSION_COOKIE_SECURE=true` in the application environment. The application emits HSTS only when HTTPS is detected or this setting is enabled; configure HSTS on the public TLS endpoint only.
+
 ## Usage Guide
 
 ### 🔑 First Login and Security Setup
 
 #### Initial Access
-1. Navigate to your installation URL: `https://inventory.yourdomain.com/login.php`
-2. **⚠️ CRITICAL**: Login with default credentials:
-   - Username: `admin`
-   - Password: `admin123`
-3. **🚨 IMMEDIATE ACTION REQUIRED**: Change the admin password immediately after first login
+1. Provision an administrator using `php setup.php` from the server CLI.
+2. Navigate to your installation URL: `https://inventory.yourdomain.com/login.php`.
+3. Sign in with the credentials entered during provisioning.
 
 #### Security Checklist for New Installations
 ```bash
-# 1. Change default admin password
-# 2. Create additional admin users
-# 3. Create and test a second administrator account before retiring the default account
-# 4. Configure LDAP/Active Directory if using directory authentication
-# 5. Set up regular backups
-# 6. Review user permissions and groups
+# 1. Use a unique, strong administrator password
+# 2. Create and test a second administrator account for recovery
+# 3. Configure LDAP/Active Directory if using directory authentication
+# 4. Set up regular backups
+# 5. Review user permissions and groups
 ```
 
 ### 📝 Adding Inventory Items

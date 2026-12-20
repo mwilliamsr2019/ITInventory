@@ -141,9 +141,8 @@ function validatePassword(string $password, array $rules = []): array {
  */
 function generateCSRFToken(): string {
     if (session_status() === PHP_SESSION_NONE) {
-        if (!session_start()) {
-            throw new RuntimeException("Failed to start session");
-        }
+        require_once __DIR__ . '/session.php';
+        startSecureSession();
     }
     
     if (!isset($_SESSION[CSRF_TOKEN_NAME])) {
@@ -574,28 +573,37 @@ function arrayToCsv(array $data, string $delimiter = ',', string $enclosure = '"
         $originalLocale = setlocale(LC_ALL, 'en_US.UTF-8');
         setlocale(LC_ALL, 'en_US.UTF-8');
         
+        $encodeAndNeutralize = static function($value) use ($encoding) {
+            if (!is_string($value)) {
+                return $value;
+            }
+
+            $dangerousPrefix = preg_match('/^[\s\x00-\x1F\x7F]*[=+\-@]/u', $value) === 1
+                || preg_match('/^[\x00-\x20\x7F]*[=+\-@]/', $value) === 1;
+            $numericValue = preg_match('/^-?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?$/D', trim($value)) === 1;
+            if ($dangerousPrefix && !$numericValue) {
+                $value = "'" . $value;
+            }
+
+            if (function_exists('mb_convert_encoding')) {
+                $value = mb_convert_encoding($value, $encoding, 'UTF-8');
+            } elseif (function_exists('iconv')) {
+                $converted = @iconv('UTF-8', $encoding . '//IGNORE', $value);
+                $value = $converted !== false ? $converted : $value;
+            } else {
+                $value = htmlspecialchars($value, ENT_QUOTES | ENT_HTML5, 'UTF-8');
+            }
+
+            return $value;
+        };
+
         // Write headers
-        $headers = array_keys($data[0]);
+        $headers = array_map($encodeAndNeutralize, array_keys($data[0]));
         fputcsv($output, $headers, $delimiter, $enclosure);
         
         // Write data
         foreach ($data as $row) {
-            // Ensure all values are properly encoded
-            $encodedRow = array_map(function($value) use ($encoding) {
-                if (is_string($value)) {
-                    // Use mb_convert_encoding if available, otherwise use iconv or fallback
-                    if (function_exists('mb_convert_encoding')) {
-                        return mb_convert_encoding($value, $encoding, 'UTF-8');
-                    } elseif (function_exists('iconv')) {
-                        $converted = @iconv('UTF-8', $encoding . '//IGNORE', $value);
-                        return $converted !== false ? $converted : $value;
-                    } else {
-                        // Fallback: ensure basic UTF-8 compatibility
-                        return htmlspecialchars($value, ENT_QUOTES | ENT_HTML5, 'UTF-8');
-                    }
-                }
-                return $value;
-            }, $row);
+            $encodedRow = array_map($encodeAndNeutralize, $row);
             
             fputcsv($output, $encodedRow, $delimiter, $enclosure);
         }
@@ -812,11 +820,15 @@ function sanitizeFilename(string $filename, int $maxLength = 255): string {
  * @param array $options Header options
  */
 function setSecurityHeaders(array $options = []): void {
+    $https = $_SERVER['HTTPS'] ?? '';
+    $secureConnection = ($https !== '' && strtolower((string)$https) !== 'off')
+        || filter_var(getenv('SESSION_COOKIE_SECURE') ?: false, FILTER_VALIDATE_BOOLEAN);
+
     $defaultOptions = [
         'x_content_type_options' => 'nosniff',
         'x_frame_options' => 'DENY',
         'x_xss_protection' => '1; mode=block',
-        'strict_transport_security' => 'max-age=31536000; includeSubDomains; preload',
+        'strict_transport_security' => $secureConnection ? 'max-age=31536000; includeSubDomains; preload' : null,
         'content_security_policy' => "default-src 'self'; script-src 'self' 'unsafe-inline' cdn.jsdelivr.net; style-src 'self' 'unsafe-inline' cdn.jsdelivr.net; font-src 'self' cdn.jsdelivr.net; img-src 'self' data:; connect-src 'self';",
         'referrer_policy' => 'strict-origin-when-cross-origin',
         'permissions_policy' => 'geolocation=(), microphone=(), camera=()',

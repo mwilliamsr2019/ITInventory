@@ -1,99 +1,145 @@
 <?php
-// Database setup script for IT Inventory Management System
-// This script should be run once to set up the database and initial data
+if (PHP_SAPI !== 'cli') {
+    http_response_code(404);
+    exit;
+}
 
 require_once __DIR__ . '/config/database.php';
 require_once __DIR__ . '/includes/db_connect.php';
+require_once __DIR__ . '/includes/functions.php';
 
-echo "IT Inventory Management System - Database Setup\n";
-echo "================================================\n\n";
+function readSetupInput(string $prompt): string {
+    fwrite(STDOUT, $prompt);
+    $value = fgets(STDIN);
+
+    if ($value === false) {
+        throw new RuntimeException('Unable to read setup input');
+    }
+
+    return trim($value);
+}
+
+function readSetupSecret(string $prompt): string {
+    fwrite(STDOUT, $prompt);
+
+    if (function_exists('stream_isatty') && stream_isatty(STDIN)) {
+        if (!function_exists('exec')) {
+            throw new RuntimeException('The exec function is required for hidden interactive password input');
+        }
+
+        exec('stty -g 2>/dev/null', $terminalState, $status);
+        if ($status !== 0 || empty($terminalState[0])) {
+            throw new RuntimeException('Unable to configure the terminal for hidden password input');
+        }
+
+        exec('stty -echo 2>/dev/null', $output, $status);
+        if ($status !== 0) {
+            throw new RuntimeException('Unable to disable terminal echo for password input');
+        }
+
+        try {
+            $value = fgets(STDIN);
+            if ($value === false) {
+                throw new RuntimeException('Unable to read password input');
+            }
+        } finally {
+            exec('stty ' . escapeshellarg(trim($terminalState[0])) . ' 2>/dev/null', $output, $restoreStatus);
+            fwrite(STDOUT, PHP_EOL);
+            if ($restoreStatus !== 0) {
+                throw new RuntimeException('Unable to restore terminal settings');
+            }
+        }
+
+        return rtrim($value, "\r\n");
+    }
+
+    $value = fgets(STDIN);
+    if ($value === false) {
+        throw new RuntimeException('Unable to read password input');
+    }
+
+    return rtrim($value, "\r\n");
+}
+
+function readAndConfirmSetupPassword(): string {
+    $password = readSetupSecret('New administrator password: ');
+    $confirmation = readSetupSecret('Confirm administrator password: ');
+
+    if ($password !== $confirmation) {
+        throw new RuntimeException('Passwords do not match');
+    }
+
+    $validation = validatePassword($password);
+    if (!$validation['valid']) {
+        throw new RuntimeException(implode('; ', $validation['errors']));
+    }
+
+    return $password;
+}
+
+function createInitialAdministrator(Database $db): void {
+    echo "No active administrator account exists. Create the first administrator.\n";
+
+    $username = readSetupInput('Username: ');
+    $email = readSetupInput('Email: ');
+    $firstName = readSetupInput('First name: ');
+    $lastName = readSetupInput('Last name: ');
+
+    if ($username === '' || strlen($username) > 50 || preg_match('/[\x00-\x1F\x7F]/', $username)) {
+        throw new RuntimeException('Username must be 1-50 characters and contain no control characters');
+    }
+    if (!validateEmail($email) || strlen($email) > 100) {
+        throw new RuntimeException('Enter a valid email address (maximum 100 characters)');
+    }
+    if ($firstName === '' || strlen($firstName) > 50 || $lastName === '' || strlen($lastName) > 50) {
+        throw new RuntimeException('First and last names must be 1-50 characters');
+    }
+
+    $password = readAndConfirmSetupPassword();
+
+    if ($db->fetchOne('SELECT id FROM users WHERE username = ? OR email = ? LIMIT 1', [$username, $email])) {
+        throw new RuntimeException('That username or email address is already in use');
+    }
+
+    $db->transaction(function (Database $db) use ($username, $email, $firstName, $lastName, $password): void {
+        if ($db->fetchOne("SELECT id FROM users WHERE role = 'admin' AND is_active = 1 LIMIT 1")) {
+            throw new RuntimeException('An active administrator was created concurrently; no new account was added');
+        }
+
+        $group = $db->fetchOne("SELECT id FROM groups WHERE name = 'Administrators' LIMIT 1");
+        if (!$group) {
+            throw new RuntimeException('The Administrators group is missing from the database schema');
+        }
+
+        $db->execute(
+            "INSERT INTO users (username, password_hash, email, first_name, last_name, auth_type, role, is_active)
+             VALUES (?, ?, ?, ?, ?, 'local', 'admin', 1)",
+            [$username, password_hash($password, PASSWORD_DEFAULT), $email, $firstName, $lastName]
+        );
+        $userId = $db->lastInsertId();
+        $db->execute('INSERT INTO user_groups (user_id, group_id) VALUES (?, ?)', [$userId, $group['id']]);
+    });
+
+    echo "Initial administrator created. No password was displayed or stored in plaintext.\n";
+}
 
 try {
-    // Create database connection without selecting database
-    $pdo = new PDO("mysql:host=" . DB_HOST . ";charset=" . DB_CHARSET, DB_USER, DB_PASS, [
-        PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION
-    ]);
-    $pdo->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
-    
-    // Create database if it doesn't exist
-    echo "Creating database '" . DB_NAME . "'...\n";
-    $pdo->exec("CREATE DATABASE IF NOT EXISTS " . DB_NAME . " CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci");
-    echo "Database created successfully.\n\n";
-    
-    // Select the database
-    $pdo->exec("USE " . DB_NAME);
-    
-    // Read and execute schema file
-    echo "Creating database schema...\n";
-    $schema = file_get_contents(__DIR__ . '/sql/schema.sql');
-    
-    // Remove comments and split into individual statements
-    $schema = preg_replace('/--.*$/m', '', $schema);
-    $statements = array_filter(array_map('trim', explode(';', $schema)));
-    
-    foreach ($statements as $statement) {
-        if (!empty($statement)) {
-            $pdo->exec($statement);
-        }
-    }
-    
-    echo "Database schema created successfully.\n\n";
-    
-    // Verify setup
-    echo "Verifying database setup...\n";
-    
-    // Check tables
-    $tables = ['users', 'directory_config', 'groups', 'user_groups', 'locations', 'inventory_items', 'audit_log', 'user_sessions'];
-    foreach ($tables as $table) {
-        $stmt = $pdo->prepare("SHOW TABLES LIKE ?");
-        $stmt->execute([$table]);
-        if ($stmt->fetch()) {
-            echo "✓ Table '$table' exists\n";
-        } else {
-            echo "✗ Table '$table' missing\n";
-        }
-    }
-    
-    echo "\n";
-    
-    // Check default data
-    echo "Checking default data...\n";
-    
-    $stmt = $pdo->query("SELECT COUNT(*) FROM users WHERE username = 'admin'");
-    $adminExists = $stmt->fetchColumn() > 0;
-    
-    if ($adminExists) {
-        echo "✓ Default admin user exists (username: admin, password: admin123)\n";
+    echo "IT Inventory Management System - Administrator Provisioning\n";
+    echo "===========================================================\n\n";
+    $db = Database::getInstance();
+    $admin = $db->fetchOne("SELECT id, username FROM users WHERE role = 'admin' AND is_active = 1 ORDER BY id LIMIT 1");
+
+    if (!$admin) {
+        createInitialAdministrator($db);
     } else {
-        echo "✗ Default admin user missing\n";
+        echo "An active administrator already exists; no account changes were made.\n";
+        if ($admin['username'] === 'admin') {
+            echo "If this account predates this version, change its password before exposing the application.\n";
+        }
     }
-    
-    $stmt = $pdo->query("SELECT COUNT(*) FROM locations");
-    $locationCount = $stmt->fetchColumn();
-    echo "✓ $locationCount default locations created\n";
-    
-    $stmt = $pdo->query("SELECT COUNT(*) FROM groups");
-    $groupCount = $stmt->fetchColumn();
-    echo "✓ $groupCount default groups created\n";
-    
-    echo "\n";
-    echo "Database setup completed successfully!\n";
-    echo "\n";
-    echo "Next steps:\n";
-    echo "1. Configure your web server to point to this directory\n";
-    echo "2. Update config/database.php with your database credentials\n";
-    echo "3. Configure LDAP/SSSD settings in config/database.php if needed\n";
-    echo "4. Access the application at http://your-domain/login.php\n";
-    echo "5. Login with username: admin, password: admin123\n";
-    echo "6. Change the admin password immediately after first login\n";
-    
-} catch (PDOException $e) {
-    echo "Database setup failed: " . $e->getMessage() . "\n";
-    echo "\n";
-    echo "Please check:\n";
-    echo "1. Database server is running\n";
-    echo "2. Database credentials in config/database.php are correct\n";
-    echo "3. Database user has sufficient privileges\n";
+
+    echo "\nProvisioning complete. Sign in with the administrator account you configured.\n";
+} catch (Throwable $e) {
+    fwrite(STDERR, "Database setup failed: " . $e->getMessage() . PHP_EOL);
     exit(1);
 }
-?>

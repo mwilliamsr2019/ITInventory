@@ -10,9 +10,7 @@
  */
 
 // Security check - ensure session is started and user is authenticated
-if (session_status() === PHP_SESSION_NONE) {
-    session_start();
-}
+require_once __DIR__ . '/session.php';
 
 // Validate user session and redirect if necessary
 if (!isset($_SESSION['user_id']) || !isset($_SESSION['username'])) {

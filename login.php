@@ -1,5 +1,5 @@
 <?php
-session_start();
+require_once __DIR__ . '/includes/session.php';
 require_once 'includes/functions.php';
 require_once 'classes/User.php';
 
@@ -83,11 +83,6 @@ setNoCacheHeaders();
                             </div>
                         </form>
                         
-                        <div class="mt-3 text-center">
-                            <small class="text-muted">
-                                Default login: admin / admin123
-                            </small>
-                        </div>
                     </div>
                 </div>
             </div>

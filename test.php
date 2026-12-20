@@ -1,8 +1,6 @@
 <?php
 // Basic functionality test script for IT Inventory Management System
-if (session_status() === PHP_SESSION_NONE) {
-    session_start();
-}
+require_once __DIR__ . '/includes/session.php';
 
 require_once 'config/database.php';
 require_once 'includes/db_connect.php';
@@ -73,6 +71,9 @@ test("sanitizeInput function exists", function_exists('sanitizeInput'));
 test("validateEmail function exists", function_exists('validateEmail'));
 test("generateCSRFToken function exists", function_exists('generateCSRFToken'));
 test("arrayToCsv function exists", function_exists('arrayToCsv'));
+test("HTTP-only session cookies", session_get_cookie_params()['httponly'] === true);
+test("SameSite=Lax session cookies", session_get_cookie_params()['samesite'] === 'Lax');
+test("Strict session mode enabled", ini_get('session.use_strict_mode') === '1');
 
 // Test sanitizeInput
 $testInput = '<script>alert("xss")</script>';
@@ -87,6 +88,14 @@ test("Invalid email rejection", !validateEmail('invalid-email'));
 $testData = [['Name' => 'Test', 'Value' => '123']];
 $csv = arrayToCsv($testData);
 test("CSV generation", strpos($csv, 'Name,Value') !== false);
+$formulaCsv = arrayToCsv([[
+    'Formula' => '=1+1',
+    'Whitespace formula' => " \t@SUM(1,1)",
+    'Negative number' => '-12.50'
+]]);
+$formulaRow = str_getcsv(explode("\n", trim($formulaCsv))[1] ?? '');
+test("CSV formula cells are neutralized", ($formulaRow[0] ?? null) === "'=1+1" && ($formulaRow[1] ?? null) === "' \t@SUM(1,1)");
+test("Negative numeric CSV values remain numeric", ($formulaRow[2] ?? null) === '-12.50');
 echo "\n";
 
 // Test 4: User Class
@@ -121,11 +130,8 @@ try {
         test("Table '$table' exists", in_array($table, $existingTables, true));
     }
     
-    // Check if default data exists
-    $stmt = $db->prepare("SELECT COUNT(*) FROM users WHERE username = 'admin'");
-    $stmt->execute();
-    $adminExists = $stmt->fetchColumn() > 0;
-    test("Default admin user exists", $adminExists);
+    $schema = file_get_contents(__DIR__ . '/sql/schema.sql');
+    test("Schema does not seed a public default administrator", $schema !== false && strpos($schema, 'INSERT INTO users') === false);
     
     $stmt = $db->prepare("SELECT COUNT(*) FROM locations");
     $stmt->execute();
@@ -164,6 +170,7 @@ $requiredFiles = [
     'config/database.php',
     'includes/db_connect.php',
     'includes/functions.php',
+    'includes/session.php',
     'classes/User.php',
     'classes/Inventory.php',
     'classes/DirectoryConfig.php',
@@ -208,16 +215,15 @@ echo "Success rate: " . round(($testsPassed / $testsTotal) * 100, 1) . "%\n";
 if ($testsPassed === $testsTotal) {
     echo "\n🎉 All tests passed! The system appears to be properly configured.\n";
     echo "\nNext steps:\n";
-    echo "1. Run 'php setup.php' to set up the database\n";
+    echo "1. Run 'php setup.php' from the CLI to provision the first administrator\n";
     echo "2. Configure your web server to point to this directory\n";
-    echo "3. Access the application at http://your-domain/login.php\n";
-    echo "4. Login with username: admin, password: admin123\n";
+    echo "3. Access the application at https://your-domain/login.php\n";
 } else {
     echo "\n⚠️  Some tests failed. Please review the errors above.\n";
     echo "Common issues:\n";
     echo "- Database connection: Check credentials in config/database.php\n";
     echo "- Missing files: Ensure all files were uploaded correctly\n";
     echo "- PHP extensions: Install required PHP extensions\n";
-    echo "- Database schema: Run 'php setup.php' to create database tables\n";
+    echo "- Database schema: Import sql/schema.sql before provisioning the first administrator\n";
 }
 ?>

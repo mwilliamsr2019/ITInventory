@@ -157,12 +157,3 @@ INSERT IGNORE INTO groups (name, description) VALUES
 ('IT Managers', 'IT managers with elevated privileges'),
 ('IT Staff', 'Regular IT staff members'),
 ('Viewers', 'Read-only access users');
-
--- Insert default admin user (password: admin123)
-INSERT INTO users (username, password_hash, email, first_name, last_name, role)
-VALUES ('admin', '$2y$10$OKcMmxbnl8GQwRkHA39WVuUgVRhHaURxYxBvDo06DJc3aV0vqNvLe', 'admin@example.com', 'System', 'Administrator', 'admin')
-ON DUPLICATE KEY UPDATE updated_at = updated_at;
-
--- Insert admin into administrators group
-INSERT IGNORE INTO user_groups (user_id, group_id)
-SELECT u.id, g.id FROM users u, groups g WHERE u.username = 'admin' AND g.name = 'Administrators';

@@ -27,6 +27,7 @@ $requiredFiles = [
     'config/database.php',
     'includes/db_connect.php',
     'includes/functions.php',
+    'includes/session.php',
     'classes/User.php',
     'classes/Inventory.php',
     'classes/DirectoryConfig.php',
@@ -77,6 +78,7 @@ $phpFiles = [
     'config/database.php',
     'includes/db_connect.php',
     'includes/functions.php',
+    'includes/session.php',
     'classes/User.php',
     'classes/Inventory.php',
     'classes/DirectoryConfig.php',
@@ -246,9 +248,9 @@ if ($testsPassed === $testsTotal) {
     echo "Next steps:\n";
     echo "1. Set up your MariaDB/MySQL database\n";
     echo "2. Update config/database.php with your database credentials\n";
-    echo "3. Run 'php setup.php' to create database tables\n";
+    echo "3. Import sql/schema.sql and run 'php setup.php' to provision the first administrator\n";
     echo "4. Configure your web server to point to this directory\n";
-    echo "5. Access the application at http://your-domain/login.php\n";
+    echo "5. Access the application at https://your-domain/login.php\n";
 } else {
     echo "\n⚠️  Some validation tests failed. Please review the errors above.\n";
     echo "Common issues:\n";
