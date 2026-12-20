@@ -89,7 +89,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 <body>
     <?php include 'includes/navbar.php'; ?>
     
-    <div class="container-fluid">
+    <div class="container-fluid app-container">
         <div class="row">
             <?php include 'includes/sidebar.php'; ?>
             

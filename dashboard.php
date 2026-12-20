@@ -72,7 +72,7 @@ $recentItems = $inventory->searchItems([], 1, 5);
 <body>
     <?php include 'includes/navbar.php'; ?>
     
-    <div class="container-fluid">
+    <div class="container-fluid app-container">
         <div class="row">
             <?php include 'includes/sidebar.php'; ?>
             
@@ -184,6 +184,7 @@ $recentItems = $inventory->searchItems([], 1, 5);
                                         <th>Serial Number</th>
                                         <th>Property Number</th>
                                         <th>Use Case</th>
+                                        <th>Base Site</th>
                                         <th>Location</th>
                                         <th>Status</th>
                                         <th>Actions</th>
@@ -197,6 +198,7 @@ $recentItems = $inventory->searchItems([], 1, 5);
                                             <td><?php echo sanitizeInput($item['serial_number']); ?></td>
                                             <td><?php echo sanitizeInput($item['property_number']); ?></td>
                                             <td><?php echo sanitizeInput($item['use_case']); ?></td>
+                                            <td><?php echo sanitizeInput($item['site'] ?? '-'); ?></td>
                                             <td><?php echo sanitizeInput($item['location_name']); ?></td>
                                             <td>
                                                 <span class="badge bg-<?php echo $item['status'] === 'active' ? 'success' : ($item['status'] === 'repair' ? 'warning' : 'secondary'); ?>">
@@ -204,11 +206,8 @@ $recentItems = $inventory->searchItems([], 1, 5);
                                                 </span>
                                             </td>
                                             <td>
-                                                <a href="view_item.php?id=<?php echo $item['id']; ?>" class="btn btn-sm btn-info">
-                                                    <i class="bi bi-eye"></i>
-                                                </a>
-                                                <a href="edit_item.php?id=<?php echo $item['id']; ?>" class="btn btn-sm btn-warning">
-                                                    <i class="bi bi-pencil"></i>
+                                                <a href="inventory.php?serial_number=<?php echo urlencode($item['serial_number']); ?>" class="btn btn-sm btn-info">
+                                                    <i class="bi bi-search"></i> View
                                                 </a>
                                             </td>
                                         </tr>

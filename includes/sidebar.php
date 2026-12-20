@@ -10,8 +10,8 @@ _POST["name"]<?php
  * @version 1.0
  */
 
-// Security check: Ensure this file is included by another PHP file
-if (!defined('INCLUDED_FROM_LAYOUT')) {
+// Prevent this component from being requested directly.
+if (realpath($_SERVER['SCRIPT_FILENAME'] ?? '') === __FILE__) {
     exit('Direct access not permitted');
 }
 
@@ -89,18 +89,12 @@ $mainMenuItems = [
     ['dashboard.php', 'bi bi-speedometer2', 'Dashboard'],
     ['inventory.php', 'bi bi-box-seam', 'Inventory'],
     ['add_item.php', 'bi bi-plus-circle', 'Add Item'],
-    ['search.php', 'bi bi-search', 'Search'],
     ['import.php', 'bi bi-upload', 'Import CSV'],
     ['export.php', 'bi bi-download', 'Export CSV'],
-    ['locations.php', 'bi bi-geo-alt', 'Locations'],
-    ['reports.php', 'bi bi-file-text', 'Reports'],
 ];
 
 $adminMenuItems = [
     ['users.php', 'bi bi-people', 'Users'],
-    ['groups.php', 'bi bi-collection', 'Groups'],
-    ['audit_log.php', 'bi bi-clock-history', 'Audit Log'],
-    ['settings.php', 'bi bi-gear', 'Settings'],
 ];
 
 // Error handling for session variables
@@ -112,7 +106,7 @@ try {
     error_log('Session access error in sidebar: ' . $e->getMessage());
 }
 ?>
-<nav id="sidebar" class="col-md-3 col-lg-2 d-md-block bg-light sidebar collapse" role="navigation" aria-label="Main navigation">
+<nav id="sidebar" class="col-md-3 col-lg-2 d-md-block sidebar collapse" role="navigation" aria-label="Main navigation">
     <div class="position-sticky pt-3">
         <ul class="nav flex-column">
             <?php

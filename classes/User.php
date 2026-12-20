@@ -1,6 +1,7 @@
 <?php
 require_once __DIR__ . '/../includes/db_connect.php';
 require_once __DIR__ . '/../includes/functions.php';
+require_once __DIR__ . '/DirectoryConfig.php';
 
 class User {
     private $db;
@@ -31,14 +32,17 @@ class User {
             $authenticated = true;
             $authMethod = 'local';
         }
-        // Try LDAP/SSSD authentication if enabled and local auth failed
+        // Try directory authentication if local auth failed
         else {
-            // Check if LDAP is enabled before attempting LDAP authentication
-            if (defined('LDAP_ENABLED') && LDAP_ENABLED) {
-                if ($this->authenticateLDAP($username, $password)) {
+            try {
+                $directoryConfig = DirectoryConfig::get();
+                if ($directoryConfig['enabled'] && $this->authenticateLDAP($username, $password, $directoryConfig)) {
                     $authenticated = true;
-                    $authMethod = 'ldap';
+                    $authMethod = $directoryConfig['directory_type'];
                 }
+            } catch (Throwable $e) {
+                error_log('Directory authentication configuration error: ' . $e->getMessage());
+                return ['success' => false, 'message' => 'Directory authentication is unavailable. Contact an administrator.'];
             }
         }
         
@@ -47,7 +51,7 @@ class User {
             if ($authMethod === 'local') {
                 return ['success' => true, 'message' => 'Login successful'];
             } else {
-                return ['success' => true, 'message' => 'LDAP login successful'];
+                return ['success' => true, 'message' => 'Directory login successful'];
             }
         }
         
@@ -71,67 +75,78 @@ class User {
         return false;
     }
     
-    private function authenticateLDAP($username, $password) {
-        $ldap = ldap_connect(LDAP_HOST, LDAP_PORT);
+    private function authenticateLDAP(string $username, string $password, array $config): bool {
+        if (!function_exists('ldap_connect')) {
+            error_log('Directory authentication is enabled but the PHP LDAP extension is unavailable.');
+            return false;
+        }
+
+        $scheme = $config['transport'] === 'ldaps' ? 'ldaps' : 'ldap';
+        $ldap = @ldap_connect($scheme . '://' . $config['host'] . ':' . $config['port']);
         if (!$ldap) {
             return false;
         }
-        
-        ldap_set_option($ldap, LDAP_OPT_PROTOCOL_VERSION, 3);
-        ldap_set_option($ldap, LDAP_OPT_REFERRALS, 0);
-        
-        $bind = ldap_bind($ldap, LDAP_BIND_DN, LDAP_BIND_PASS);
-        if (!$bind) {
-            return false;
-        }
-        
-        $search = ldap_search($ldap, LDAP_BASE_DN, "(uid=" . ldap_escape($username, "", LDAP_ESCAPE_FILTER) . ")");
-        $entries = ldap_get_entries($ldap, $search);
-        
-        if ($entries['count'] == 1) {
-            $user_dn = $entries[0]['dn'];
-            $bind = ldap_bind($ldap, $user_dn, $password);
-            
-            if ($bind) {
-                // Check if user exists in local database
-                $stmt = $this->db->prepare("SELECT * FROM users WHERE username = ? AND auth_type IN ('ldap', 'sssd')");
+
+        try {
+            ldap_set_option($ldap, LDAP_OPT_PROTOCOL_VERSION, 3);
+            ldap_set_option($ldap, LDAP_OPT_REFERRALS, 0);
+            ldap_set_option($ldap, LDAP_OPT_NETWORK_TIMEOUT, 5);
+
+            if ($config['transport'] === 'starttls' && !@ldap_start_tls($ldap)) {
+                return false;
+            }
+            if (!@ldap_bind($ldap, $config['bind_dn'], $config['bind_password'])) {
+                return false;
+            }
+
+            $filter = '(' . $config['username_attribute'] . '=' .
+                ldap_escape($username, '', LDAP_ESCAPE_FILTER) . ')';
+            $attributes = array_values(array_unique(array_map('strtolower', [
+                $config['username_attribute'],
+                $config['email_attribute'],
+                $config['first_name_attribute'],
+                $config['last_name_attribute'],
+                'memberOf'
+            ])));
+            $search = @ldap_search($ldap, $config['base_dn'], $filter, $attributes);
+            if (!$search) {
+                return false;
+            }
+
+            $entries = ldap_get_entries($ldap, $search);
+            if ($entries['count'] !== 1 || empty($entries[0]['dn'])) {
+                return false;
+            }
+            if (!@ldap_bind($ldap, $entries[0]['dn'], $password)) {
+                return false;
+            }
+
+            $stmt = $this->db->prepare("SELECT * FROM users WHERE username = ? AND auth_type IN ('ldap', 'sssd')");
+            $stmt->execute([$username]);
+            $user = $stmt->fetch();
+            if (!$user) {
+                $this->createUserFromLDAP($entries[0], $username, $config);
                 $stmt->execute([$username]);
                 $user = $stmt->fetch();
-                
-                if (!$user) {
-                    // Create user from LDAP
-                    $this->createUserFromLDAP($entries[0], $username);
-                    
-                    // Re-prepare and execute the query to fetch the newly created user
-                    $stmt = $this->db->prepare("SELECT * FROM users WHERE username = ? AND auth_type IN ('ldap', 'sssd')");
-                    $stmt->execute([$username]);
-                    $user = $stmt->fetch();
-                    
-                    // If user still doesn't exist, something went wrong with user creation
-                    if (!$user) {
-                        ldap_close($ldap);
-                        return false;
-                    }
-                }
-                
-                if ($user && $user['is_active']) {
-                    $this->setUserData($user);
-                    $this->updateLastLogin($user['id']);
-                    $this->createSession($user['id']);
-                    ldap_close($ldap);
-                    return true;
-                }
             }
+
+            if (!$user || !$user['is_active']) {
+                return false;
+            }
+
+            $this->setUserData($user);
+            $this->updateLastLogin($user['id']);
+            $this->createSession($user['id']);
+            return true;
+        } finally {
+            @ldap_unbind($ldap);
         }
-        
-        ldap_close($ldap);
-        return false;
     }
-    
-    private function createUserFromLDAP($ldapEntry, $username) {
-        $email = isset($ldapEntry['mail'][0]) ? $ldapEntry['mail'][0] : $username . '@yourdomain.com';
-        $firstName = isset($ldapEntry['givenname'][0]) ? $ldapEntry['givenname'][0] : $username;
-        $lastName = isset($ldapEntry['sn'][0]) ? $ldapEntry['sn'][0] : 'User';
+
+    private function createUserFromLDAP(array $ldapEntry, string $username, array $config): void {
+        $email = $ldapEntry[strtolower($config['email_attribute'])][0] ?? $username . '@directory.invalid';
+        $firstName = $ldapEntry[strtolower($config['first_name_attribute'])][0] ?? $username;
+        $lastName = $ldapEntry[strtolower($config['last_name_attribute'])][0] ?? 'User';
         
         $stmt = $this->db->prepare("
             INSERT INTO users (username, password_hash, email, first_name, last_name, auth_type, role) 

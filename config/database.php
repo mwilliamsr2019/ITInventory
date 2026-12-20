@@ -8,7 +8,7 @@ if (!defined('DB_CHARSET')) define('DB_CHARSET', getenv('DB_CHARSET') ?: 'utf8mb
 
 // SSSD/LDAP configuration (optional)
 if (!defined('LDAP_ENABLED')) define('LDAP_ENABLED', filter_var(getenv('LDAP_ENABLED') ?: false, FILTER_VALIDATE_BOOLEAN));
-if (!defined('LDAP_HOST')) define('LDAP_HOST', getenv('LDAP_HOST') ?: 'ldap://localhost');
+if (!defined('LDAP_HOST')) define('LDAP_HOST', getenv('LDAP_HOST') ?: '');
 if (!defined('LDAP_PORT')) define('LDAP_PORT', (int)(getenv('LDAP_PORT') ?: 389));
 if (!defined('LDAP_BASE_DN')) define('LDAP_BASE_DN', getenv('LDAP_BASE_DN') ?: '');
 if (!defined('LDAP_BIND_DN')) define('LDAP_BIND_DN', getenv('LDAP_BIND_DN') ?: '');

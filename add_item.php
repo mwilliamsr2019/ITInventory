@@ -35,6 +35,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             'excess_date' => sanitizeInput($_POST['excess_date'] ?? ''),
             'use_case' => sanitizeInput($_POST['use_case'] ?? ''),
             'location_id' => (int)($_POST['location_id'] ?? 0),
+            'site' => is_string($_POST['site'] ?? null) ? sanitizeInput($_POST['site']) : '',
             'on_site' => isset($_POST['on_site']),
             'description' => sanitizeInput($_POST['description'] ?? ''),
             'assigned_to' => sanitizeInput($_POST['assigned_to'] ?? ''),
@@ -59,6 +60,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
 $useCases = $inventory->getUseCases();
 $statuses = $inventory->getStatuses();
+$sites = $inventory->getSites();
 ?>
 <!DOCTYPE html>
 <html lang="en">
@@ -73,7 +75,7 @@ $statuses = $inventory->getStatuses();
 <body>
     <?php include 'includes/navbar.php'; ?>
     
-    <div class="container-fluid">
+    <div class="container-fluid app-container">
         <div class="row">
             <?php include 'includes/sidebar.php'; ?>
             
@@ -172,6 +174,19 @@ $statuses = $inventory->getStatuses();
                                                 <option value="<?php echo $location['id']; ?>" 
                                                         <?php echo (($_POST['location_id'] ?? '') == $location['id']) ? 'selected' : ''; ?>>
                                                     <?php echo sanitizeInput($location['name']); ?>
+                                                </option>
+                                            <?php endforeach; ?>
+                                        </select>
+                                    </div>
+
+                                    <div class="mb-3">
+                                        <label for="site" class="form-label">Base Site <span class="text-danger">*</span></label>
+                                        <select class="form-select" id="site" name="site" required>
+                                            <option value="">Select Base Site</option>
+                                            <?php foreach ($sites as $site): ?>
+                                                <option value="<?php echo sanitizeInput($site); ?>"
+                                                    <?php echo (($_POST['site'] ?? '') === $site) ? 'selected' : ''; ?>>
+                                                    <?php echo sanitizeInput($site); ?>
                                                 </option>
                                             <?php endforeach; ?>
                                         </select>

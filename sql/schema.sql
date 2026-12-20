@@ -26,6 +26,24 @@ CREATE TABLE IF NOT EXISTS users (
     INDEX idx_auth_type (auth_type)
 );
 
+-- Active Directory / LDAP configuration; bind password is encrypted by the app
+CREATE TABLE IF NOT EXISTS directory_config (
+    id TINYINT UNSIGNED PRIMARY KEY,
+    enabled BOOLEAN NOT NULL DEFAULT FALSE,
+    directory_type ENUM('active_directory', 'ldap') NOT NULL DEFAULT 'active_directory',
+    host VARCHAR(255) NOT NULL DEFAULT '',
+    port SMALLINT UNSIGNED NOT NULL DEFAULT 636,
+    transport ENUM('ldaps', 'starttls') NOT NULL DEFAULT 'ldaps',
+    base_dn VARCHAR(255) NOT NULL DEFAULT '',
+    bind_dn VARCHAR(255) NOT NULL DEFAULT '',
+    bind_password_encrypted TEXT NULL,
+    username_attribute VARCHAR(64) NOT NULL DEFAULT 'sAMAccountName',
+    email_attribute VARCHAR(64) NOT NULL DEFAULT 'mail',
+    first_name_attribute VARCHAR(64) NOT NULL DEFAULT 'givenName',
+    last_name_attribute VARCHAR(64) NOT NULL DEFAULT 'sn',
+    updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
+);
+
 -- Groups table for role-based access control
 CREATE TABLE IF NOT EXISTS groups (
     id INT AUTO_INCREMENT PRIMARY KEY,
@@ -69,6 +87,7 @@ CREATE TABLE IF NOT EXISTS inventory_items (
     excess_date DATE NULL,
     use_case ENUM('Desktop', 'Laptop', 'Server', 'Network Equipment', 'Storage System', 'Development') NOT NULL,
     location_id INT NOT NULL,
+    site VARCHAR(50) NULL,
     on_site BOOLEAN DEFAULT TRUE,
     description TEXT,
     assigned_to VARCHAR(100) NULL,

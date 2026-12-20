@@ -11,6 +11,9 @@ setSecurityHeaders();
 setNoCacheHeaders();
 
 $inventory = new Inventory();
+$db = Database::getInstance();
+$useCases = $inventory->getUseCases();
+$statuses = $inventory->getStatuses();
 $error = '';
 $success = '';
 
@@ -44,6 +47,7 @@ $sampleData = [
         'Warranty End Date' => '2025-12-31',
         'Excess Date' => '',
         'Use Case' => 'Desktop',
+        'Base Site' => 'Gathersburg',
         'Location' => 'Main Office',
         'On Site' => 'Yes',
         'Description' => 'Standard desktop computer',
@@ -70,7 +74,7 @@ $sampleCsv = arrayToCsv($sampleData);
 <body>
     <?php include 'includes/navbar.php'; ?>
     
-    <div class="container-fluid">
+    <div class="container-fluid app-container">
         <div class="row">
             <?php include 'includes/sidebar.php'; ?>
             
@@ -148,7 +152,7 @@ $sampleCsv = arrayToCsv($sampleData);
                                 <h6>CSV Format Requirements:</h6>
                                 <ul class="small">
                                     <li>First row must contain column headers</li>
-                                    <li>Required fields: Make, Model, Serial Number, Property Number, Use Case, Location</li>
+                                    <li>Required fields: Make, Model, Serial Number, Property Number, Use Case, Base Site, Location</li>
                                     <li>Use Case must be one of: <?php echo implode(', ', $useCases); ?></li>
                                     <li>Status must be one of: <?php echo implode(', ', $statuses); ?></li>
                                     <li>On Site should be "Yes" or "No"</li>

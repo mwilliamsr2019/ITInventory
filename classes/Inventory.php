@@ -21,6 +21,8 @@ class Inventory {
      * @var Database
      */
     private Database $db;
+
+    private static bool $siteColumnReady = false;
     
     /**
      * Valid use cases
@@ -33,18 +35,41 @@ class Inventory {
      * @var array
      */
     private const VALID_STATUSES = ['active', 'retired', 'excess', 'repair'];
+
+    private const VALID_SITES = ['Gathersburg', 'Boulder', 'NCOE'];
     
     /**
      * Required fields for item creation
      * @var array
      */
-    private const REQUIRED_FIELDS = ['make', 'model', 'serial_number', 'property_number', 'use_case', 'location_id'];
+    private const REQUIRED_FIELDS = ['make', 'model', 'serial_number', 'property_number', 'use_case', 'location_id', 'site'];
     
     /**
      * Constructor
      */
     public function __construct() {
         $this->db = Database::getInstance();
+        $this->ensureSiteColumn();
+    }
+
+    private function ensureSiteColumn(): void {
+        if (self::$siteColumnReady) {
+            return;
+        }
+
+        if (!$this->db->fetchOne("SHOW COLUMNS FROM inventory_items LIKE 'site'")) {
+            try {
+                $this->db->getConnection()->exec(
+                    "ALTER TABLE inventory_items ADD COLUMN site VARCHAR(50) NULL AFTER location_id"
+                );
+            } catch (PDOException $e) {
+                if (!$this->db->fetchOne("SHOW COLUMNS FROM inventory_items LIKE 'site'")) {
+                    throw $e;
+                }
+            }
+        }
+
+        self::$siteColumnReady = true;
     }
     
     /**
@@ -129,6 +154,10 @@ class Inventory {
         if (isset($data['status']) && !in_array($data['status'], self::VALID_STATUSES)) {
             $errors['status'] = 'Invalid status. Allowed: ' . implode(', ', self::VALID_STATUSES);
         }
+
+        if (isset($data['site']) && !in_array($data['site'], self::VALID_SITES, true)) {
+            $errors['site'] = 'Invalid base site. Allowed: ' . implode(', ', self::VALID_SITES);
+        }
         
         // Validate dates
         if (isset($data['warranty_end_date']) && !empty($data['warranty_end_date'])) {
@@ -188,9 +217,9 @@ class Inventory {
         $stmt = $this->db->prepare("
             INSERT INTO inventory_items (
                 make, model, serial_number, property_number, warranty_end_date, excess_date,
-                use_case, location_id, on_site, description, assigned_to, purchase_date,
+                use_case, location_id, site, on_site, description, assigned_to, purchase_date,
                 purchase_cost, vendor, status, created_by
-            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
         ");
         
         $stmt->execute([
@@ -202,6 +231,7 @@ class Inventory {
             !empty($data['excess_date']) ? $data['excess_date'] : null,
             $data['use_case'],
             $data['location_id'],
+            $data['site'],
             isset($data['on_site']) ? (bool)$data['on_site'] : true,
             $data['description'] ?? null,
             $data['assigned_to'] ?? null,
@@ -296,7 +326,7 @@ class Inventory {
             UPDATE inventory_items
             SET make = ?, model = ?, serial_number = ?, property_number = ?,
                 warranty_end_date = ?, excess_date = ?, use_case = ?,
-                location_id = ?, on_site = ?, description = ?, assigned_to = ?,
+                location_id = ?, site = ?, on_site = ?, description = ?, assigned_to = ?,
                 purchase_date = ?, purchase_cost = ?, vendor = ?, status = ?
             WHERE id = ?
         ");
@@ -310,6 +340,7 @@ class Inventory {
             !empty($data['excess_date']) ? $data['excess_date'] : null,
             $data['use_case'] ?? null,
             $data['location_id'] ?? null,
+            $data['site'] ?? null,
             isset($data['on_site']) ? (bool)$data['on_site'] : true,
             $data['description'] ?? null,
             $data['assigned_to'] ?? null,
@@ -516,7 +547,7 @@ class Inventory {
         }
         
         // Exact match fields
-        $exactFields = ['use_case', 'status', 'location_id'];
+        $exactFields = ['use_case', 'site', 'status', 'location_id'];
         foreach ($exactFields as $field) {
             if (isset($filters[$field]) && $filters[$field] !== '') {
                 $paramName = ':param' . $paramIndex++;
@@ -606,6 +637,11 @@ class Inventory {
             $whereConditions[] = "i.use_case = ?";
             $params[] = $filters['use_case'];
         }
+
+        if (!empty($filters['site'])) {
+            $whereConditions[] = "i.site = ?";
+            $params[] = $filters['site'];
+        }
         
         if (!empty($filters['location_id'])) {
             $whereConditions[] = "i.location_id = ?";
@@ -627,7 +663,7 @@ class Inventory {
         $stmt = $this->db->prepare("
             SELECT 
                 i.make, i.model, i.serial_number, i.property_number,
-                i.warranty_end_date, i.excess_date, i.use_case,
+                i.warranty_end_date, i.excess_date, i.use_case, i.site AS `Base Site`,
                 l.name as location, i.on_site, i.description,
                 i.assigned_to, i.purchase_date, i.purchase_cost,
                 i.vendor, i.status, i.created_at
@@ -671,6 +707,7 @@ class Inventory {
                 'warranty_end_date' => $row['Warranty End Date'] ?? $row['warranty_end_date'] ?? '',
                 'excess_date' => $row['Excess Date'] ?? $row['excess_date'] ?? '',
                 'use_case' => $row['Use Case'] ?? $row['use_case'] ?? '',
+                'site' => $row['Base Site'] ?? $row['site'] ?? '',
                 'location_id' => $this->getLocationIdByName($row['Location'] ?? $row['location'] ?? ''),
                 'on_site' => strtolower($row['On Site'] ?? $row['on_site'] ?? 'yes') === 'yes',
                 'description' => $row['Description'] ?? $row['description'] ?? '',
@@ -735,6 +772,10 @@ class Inventory {
     
     public function getStatuses() {
         return ['active', 'retired', 'excess', 'repair'];
+    }
+
+    public function getSites(): array {
+        return self::VALID_SITES;
     }
 }
 ?>

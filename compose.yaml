@@ -1,0 +1,45 @@
+services:
+  db:
+    image: mariadb:11.4
+    restart: unless-stopped
+    environment:
+      MARIADB_DATABASE: it_inventory
+      MARIADB_USER: inventory_user
+      MARIADB_PASSWORD: ${DB_PASS:-inventory-password}
+      MARIADB_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:-root-password}
+    volumes:
+      - db-data:/var/lib/mysql
+      - ./sql/schema.sql:/docker-entrypoint-initdb.d/001-schema.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "healthcheck.sh --connect --innodb_initialized"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+
+  app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      DB_HOST: db
+      DB_NAME: it_inventory
+      DB_USER: inventory_user
+      DB_PASS: ${DB_PASS:-inventory-password}
+      DB_CHARSET: utf8mb4
+      LDAP_ENABLED: "false"
+      LDAP_ENCRYPTION_KEY: ${LDAP_ENCRYPTION_KEY:-}
+      SESSION_TIMEOUT: "3600"
+    ports:
+      - "${APP_PORT:-8080}:80"
+    healthcheck:
+      test: ["CMD-SHELL", "php -r 'echo @file_get_contents(\"http://127.0.0.1/login.php\") !== false ? \"ok\" : exit(1);'"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+
+volumes:
+  db-data:

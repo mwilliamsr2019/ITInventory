@@ -50,22 +50,10 @@ $navConfig = [
             'icon' => 'bi bi-person',
             'visible' => true
         ],
-        'change_password' => [
-            'label' => 'Change Password',
-            'url' => 'change_password.php',
-            'icon' => 'bi bi-key',
-            'visible' => true
-        ],
         'user_management' => [
             'label' => 'User Management',
             'url' => 'users.php',
             'icon' => 'bi bi-people',
-            'visible' => $_SESSION['role'] === 'admin'
-        ],
-        'settings' => [
-            'label' => 'Settings',
-            'url' => 'settings.php',
-            'icon' => 'bi bi-gear',
             'visible' => $_SESSION['role'] === 'admin'
         ],
         'logout' => [
@@ -93,6 +81,11 @@ $logoutToken = generateCSRFToken();
             <?php echo htmlspecialchars($navConfig['brand']['name']); ?>
         </a>
         
+        <button class="navbar-toggler d-md-none me-2" type="button" data-bs-toggle="collapse" data-bs-target="#sidebar"
+                aria-controls="sidebar" aria-expanded="false" aria-label="Toggle sidebar navigation">
+            <i class="bi bi-list"></i>
+        </button>
+
         <!-- Mobile Toggle Button -->
         <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarNav"
                 aria-controls="navbarNav" aria-expanded="false" aria-label="Toggle navigation">
@@ -121,7 +114,7 @@ $logoutToken = generateCSRFToken();
                             if (!$menuItem['visible']) continue;
                             
                             // Add divider before admin-only items
-                            if (in_array($key, ['user_management', 'settings']) && !$dividerAdded):
+                            if ($key === 'user_management' && !$dividerAdded):
                                 $dividerAdded = true;
                         ?>
                             <li><hr class="dropdown-divider"></li>

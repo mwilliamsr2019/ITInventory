@@ -117,9 +117,8 @@ try {
     // Check if tables exist
     $tables = ['users', 'groups', 'user_groups', 'locations', 'inventory_items', 'audit_log', 'user_sessions'];
     foreach ($tables as $table) {
-        $stmt = $db->prepare("SHOW TABLES LIKE ?");
-        $stmt->execute([$table]);
-        test("Table '$table' exists", $stmt->fetch() !== false);
+        $existingTables = $db->query("SHOW TABLES")->fetchAll(PDO::FETCH_COLUMN);
+        test("Table '$table' exists", in_array($table, $existingTables, true));
     }
     
     // Check if default data exists
@@ -154,8 +153,8 @@ test("Password validation function exists", function_exists('validatePassword'))
 // Test password validation
 $weakPassword = '123';
 $strongPassword = 'StrongP@ssw0rd!';
-test("Weak password rejection", !validatePassword($weakPassword));
-test("Strong password acceptance", validatePassword($strongPassword));
+test("Weak password rejection", !validatePassword($weakPassword)['valid']);
+test("Strong password acceptance", validatePassword($strongPassword)['valid']);
 echo "\n";
 
 // Test 8: File Structure
@@ -167,13 +166,16 @@ $requiredFiles = [
     'includes/functions.php',
     'classes/User.php',
     'classes/Inventory.php',
+    'classes/DirectoryConfig.php',
     'login.php',
     'dashboard.php',
     'inventory.php',
     'add_item.php',
+    'edit_item.php',
     'import.php',
     'export.php',
     'users.php',
+    'directory_settings.php',
     'profile.php',
     'logout.php',
     'setup.php',

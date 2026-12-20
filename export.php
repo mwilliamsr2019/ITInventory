@@ -18,6 +18,7 @@ $filters = [
     'serial_number' => sanitizeInput($_GET['serial_number'] ?? ''),
     'property_number' => sanitizeInput($_GET['property_number'] ?? ''),
     'use_case' => sanitizeInput($_GET['use_case'] ?? ''),
+    'site' => is_string($_GET['site'] ?? null) ? sanitizeInput($_GET['site']) : '',
     'location_id' => sanitizeInput($_GET['location_id'] ?? ''),
     'status' => sanitizeInput($_GET['status'] ?? ''),
     'assigned_to' => sanitizeInput($_GET['assigned_to'] ?? '')
@@ -73,6 +74,7 @@ $locations = $locationsStmt->fetchAll();
 
 $useCases = $inventory->getUseCases();
 $statuses = $inventory->getStatuses();
+$sites = $inventory->getSites();
 
 // Get preview data (limited to 10 rows)
 $previewFilters = array_merge($filters, ['limit' => 10]);
@@ -92,7 +94,7 @@ $previewItems = $previewData['items'];
 <body>
     <?php include 'includes/navbar.php'; ?>
     
-    <div class="container-fluid">
+    <div class="container-fluid app-container">
         <div class="row">
             <?php include 'includes/sidebar.php'; ?>
             
@@ -178,7 +180,19 @@ $previewItems = $previewData['items'];
                                         </div>
                                     </div>
                                     <div class="row mt-3">
-                                        <div class="col-md-4">
+                                        <div class="col-md-3">
+                                            <label for="site" class="form-label">Base Site</label>
+                                            <select class="form-select" id="site" name="site">
+                                                <option value="">All Base Sites</option>
+                                                <?php foreach ($sites as $site): ?>
+                                                    <option value="<?php echo sanitizeInput($site); ?>"
+                                                        <?php echo $filters['site'] === $site ? 'selected' : ''; ?>>
+                                                        <?php echo sanitizeInput($site); ?>
+                                                    </option>
+                                                <?php endforeach; ?>
+                                            </select>
+                                        </div>
+                                        <div class="col-md-3">
                                             <label for="status" class="form-label">Status</label>
                                             <select class="form-select" id="status" name="status">
                                                 <option value="">All Statuses</option>
@@ -190,12 +204,12 @@ $previewItems = $previewData['items'];
                                                 <?php endforeach; ?>
                                             </select>
                                         </div>
-                                        <div class="col-md-4">
+                                        <div class="col-md-3">
                                             <label for="assigned_to" class="form-label">Assigned To</label>
                                             <input type="text" class="form-control" id="assigned_to" name="assigned_to"
                                                    value="<?php echo is_array($filters['assigned_to']) ? '' : $filters['assigned_to']; ?>">
                                         </div>
-                                        <div class="col-md-4">
+                                        <div class="col-md-3">
                                             <label class="form-label">&nbsp;</label>
                                             <div>
                                                 <button type="submit" class="btn btn-primary">
@@ -227,6 +241,7 @@ $previewItems = $previewData['items'];
                                     <li>Warranty End Date</li>
                                     <li>Excess Date</li>
                                     <li>Use Case</li>
+                                    <li>Base Site</li>
                                     <li>Location</li>
                                     <li>On Site</li>
                                     <li>Description</li>
@@ -268,6 +283,7 @@ $previewItems = $previewData['items'];
                                             <th>Serial Number</th>
                                             <th>Property Number</th>
                                             <th>Use Case</th>
+                                            <th>Base Site</th>
                                             <th>Location</th>
                                             <th>Status</th>
                                         </tr>
@@ -280,6 +296,7 @@ $previewItems = $previewData['items'];
                                                 <td><?php echo sanitizeInput($item['serial_number']); ?></td>
                                                 <td><?php echo sanitizeInput($item['property_number']); ?></td>
                                                 <td><?php echo sanitizeInput($item['use_case']); ?></td>
+                                                <td><?php echo sanitizeInput($item['site'] ?? '-'); ?></td>
                                                 <td><?php echo sanitizeInput($item['location_name']); ?></td>
                                                 <td>
                                                     <span class="badge bg-<?php echo $item['status'] === 'active' ? 'success' : 

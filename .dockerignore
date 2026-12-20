@@ -1,0 +1,6 @@
+.git
+.github
+.copilot
+.env
+*.log
+*.tmp

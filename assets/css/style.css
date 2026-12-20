@@ -108,7 +108,12 @@
   
   /* Layout */
   --sidebar-width: 224px;
-  --navbar-height: 64px;
+  --navbar-height: 56px;
+  --sidebar-background: #f8f9fc;
+  --sidebar-foreground: #3a3b45;
+  --sidebar-muted: #6e707e;
+  --sidebar-hover: #eaecf4;
+  --sidebar-border: #d1d3e2;
 }
 
 /* ==========================================================================
@@ -250,6 +255,66 @@ a:hover {
 
 .dashboard-layout__content {
   padding: var(--space-6);
+}
+
+/* Application shell */
+.app-container {
+  padding-top: var(--navbar-height);
+}
+
+.sidebar {
+  position: fixed;
+  top: var(--navbar-height);
+  bottom: 0;
+  left: 0;
+  z-index: var(--z-sticky);
+  width: 25%;
+  padding: var(--space-3) 0;
+  overflow-x: hidden;
+  overflow-y: auto;
+  background-color: var(--sidebar-background);
+  border-right: 1px solid var(--sidebar-border);
+  color: var(--sidebar-foreground);
+}
+
+.sidebar .position-sticky {
+  position: static !important;
+}
+
+.sidebar .nav-link {
+  color: var(--sidebar-foreground);
+  font-size: 1rem;
+  font-weight: var(--font-weight-medium);
+  padding: var(--space-3) var(--space-4);
+}
+
+.sidebar .nav-link:hover {
+  color: var(--color-primary);
+  background-color: var(--sidebar-hover);
+}
+
+.sidebar .nav-link.active {
+  color: var(--color-white);
+  background-color: var(--color-primary);
+}
+
+.sidebar .sidebar-heading {
+  padding-left: var(--space-4);
+  color: var(--sidebar-muted) !important;
+}
+
+@media (min-width: 992px) {
+  .sidebar {
+    width: 16.666667%;
+  }
+}
+
+@media (max-width: 767.98px) {
+  .sidebar {
+    width: min(80vw, 280px);
+    padding-top: var(--space-3);
+    box-shadow: var(--shadow-lg);
+  }
 }
 
 /* ==========================================================================
@@ -990,6 +1055,11 @@ a:hover {
     --color-primary-dark: #4e73df;
     --color-light: #1a1a1a;
     --color-dark: #f8f9fc;
+    --sidebar-background: #171a21;
+    --sidebar-foreground: #e6e9ef;
+    --sidebar-muted: #aab2c0;
+    --sidebar-hover: #272d38;
+    --sidebar-border: #353b47;
   }
   
   body {

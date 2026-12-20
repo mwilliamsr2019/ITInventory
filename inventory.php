@@ -19,6 +19,7 @@ $filters = [
     'serial_number' => sanitizeInput($_GET['serial_number'] ?? ''),
     'property_number' => sanitizeInput($_GET['property_number'] ?? ''),
     'use_case' => sanitizeInput($_GET['use_case'] ?? ''),
+    'site' => is_string($_GET['site'] ?? null) ? sanitizeInput($_GET['site']) : '',
     'location_id' => sanitizeInput($_GET['location_id'] ?? ''),
     'status' => sanitizeInput($_GET['status'] ?? ''),
     'assigned_to' => sanitizeInput($_GET['assigned_to'] ?? '')
@@ -42,6 +43,7 @@ $totalPages = $searchResults['total_pages'];
 
 $useCases = $inventory->getUseCases();
 $statuses = $inventory->getStatuses();
+$sites = $inventory->getSites();
 ?>
 <!DOCTYPE html>
 <html lang="en">
@@ -56,7 +58,7 @@ $statuses = $inventory->getStatuses();
 <body>
     <?php include 'includes/navbar.php'; ?>
     
-    <div class="container-fluid">
+    <div class="container-fluid app-container">
         <div class="row">
             <?php include 'includes/sidebar.php'; ?>
             
@@ -165,6 +167,20 @@ $statuses = $inventory->getStatuses();
                                 </div>
                             </div>
                             <div class="row mt-3">
+                                <div class="col-md-3">
+                                    <label for="site" class="form-label">Base Site</label>
+                                    <select class="form-select" id="site" name="site">
+                                        <option value="">All Base Sites</option>
+                                        <?php foreach ($sites as $site): ?>
+                                            <option value="<?php echo sanitizeInput($site); ?>"
+                                                <?php echo $filters['site'] === $site ? 'selected' : ''; ?>>
+                                                <?php echo sanitizeInput($site); ?>
+                                            </option>
+                                        <?php endforeach; ?>
+                                    </select>
+                                </div>
+                            </div>
+                            <div class="row mt-3">
                                 <div class="col-md-12">
                                     <button type="submit" class="btn btn-primary">
                                         <i class="bi bi-search"></i> Search
@@ -194,6 +210,7 @@ $statuses = $inventory->getStatuses();
                                         <th>Serial Number</th>
                                         <th>Property Number</th>
                                         <th>Use Case</th>
+                                        <th>Base Site</th>
                                         <th>Location</th>
                                         <th>Status</th>
                                         <th>Assigned To</th>
@@ -204,7 +221,7 @@ $statuses = $inventory->getStatuses();
                                 <tbody>
                                     <?php if (empty($items)): ?>
                                         <tr>
-                                            <td colspan="11" class="text-center text-muted">No items found</td>
+                                            <td colspan="12" class="text-center text-muted">No items found</td>
                                         </tr>
                                     <?php else: ?>
                                         <?php foreach ($items as $item): ?>
@@ -215,6 +232,7 @@ $statuses = $inventory->getStatuses();
                                                 <td><?php echo sanitizeInput($item['serial_number']); ?></td>
                                                 <td><?php echo sanitizeInput($item['property_number']); ?></td>
                                                 <td><?php echo sanitizeInput($item['use_case']); ?></td>
+                                                <td><?php echo sanitizeInput($item['site'] ?? '-'); ?></td>
                                                 <td><?php echo sanitizeInput($item['location_name']); ?></td>
                                                 <td>
                                                     <span class="badge bg-<?php echo $item['status'] === 'active' ? 'success' : 

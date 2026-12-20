@@ -2,6 +2,7 @@
 session_start();
 require_once 'includes/functions.php';
 require_once 'classes/User.php';
+require_once 'classes/DirectoryConfig.php';
 
 // Check if user is logged in and has admin role
 User::requireRole('admin');
@@ -10,6 +11,8 @@ setSecurityHeaders();
 setNoCacheHeaders();
 
 $user = new User();
+$db = Database::getInstance();
+$directorySettings = DirectoryConfig::get();
 $error = '';
 $success = '';
 
@@ -62,7 +65,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 }
 
 // Get all users
-$db = Database::getInstance();
 $usersStmt = $db->prepare("
     SELECT u.*,
            GROUP_CONCAT(g.name SEPARATOR ', ') as groups
@@ -81,7 +83,7 @@ $groupsStmt->execute();
 $groups = $groupsStmt->fetchAll();
 
 function createUser($data) {
-    global $db;
+    global $db, $directorySettings;
     
     // Validate required fields
     $requiredFields = ['username', 'email', 'first_name', 'last_name', 'role'];
@@ -104,6 +106,9 @@ function createUser($data) {
     }
     if (!in_array($authType, ['local', 'ldap', 'sssd'], true)) {
         return ['success' => false, 'message' => 'Invalid authentication type'];
+    }
+    if ($authType === 'ldap' && empty($directorySettings['enabled'])) {
+        return ['success' => false, 'message' => 'Configure and enable directory authentication before adding directory users'];
     }
     
     // Validate email
@@ -351,7 +356,7 @@ function resetUserPassword($data) {
 <body>
     <?php include 'includes/navbar.php'; ?>
     
-    <div class="container-fluid">
+    <div class="container-fluid app-container">
         <div class="row">
             <?php include 'includes/sidebar.php'; ?>
             
@@ -359,6 +364,9 @@ function resetUserPassword($data) {
                 <div class="d-flex justify-content-between flex-wrap flex-md-nowrap align-items-center pt-3 pb-2 mb-3 border-bottom">
                     <h1 class="h2">User Management</h1>
                     <div class="btn-toolbar mb-2 mb-md-0">
+                        <a href="directory_settings.php" class="btn btn-sm btn-outline-secondary me-2">
+                            <i class="bi bi-diagram-3"></i> Directory Settings
+                        </a>
                         <button type="button" class="btn btn-sm btn-primary" data-bs-toggle="modal" data-bs-target="#addUserModal">
                             <i class="bi bi-plus"></i> Add User
                         </button>
@@ -512,11 +520,9 @@ function resetUserPassword($data) {
                                     <label for="auth_type" class="form-label">Authentication Type</label>
                                     <select class="form-select" name="auth_type">
                                         <option value="local">Local</option>
-                                        <?php
-                                        if (defined('LDAP_ENABLED') && LDAP_ENABLED === true) {
-                                            echo '<option value="ldap">LDAP</option>';
-                                        }
-                                        ?>
+                                        <?php if ($directorySettings['enabled']): ?>
+                                            <option value="ldap">Active Directory / LDAP</option>
+                                        <?php endif; ?>
                                     </select>
                                 </div>
                             </div>

@@ -43,7 +43,7 @@ try {
     echo "Verifying database setup...\n";
     
     // Check tables
-    $tables = ['users', 'groups', 'user_groups', 'locations', 'inventory_items', 'audit_log', 'user_sessions'];
+    $tables = ['users', 'directory_config', 'groups', 'user_groups', 'locations', 'inventory_items', 'audit_log', 'user_sessions'];
     foreach ($tables as $table) {
         $stmt = $pdo->prepare("SHOW TABLES LIKE ?");
         $stmt->execute([$table]);

@@ -145,6 +145,27 @@ query_cache_size = 64M
 
 ## 🚀 Installation Guide
 
+### Docker Quick Start
+```bash
+cp .env.example .env
+# Edit .env and set DB_PASS and MYSQL_ROOT_PASSWORD.
+# For directory authentication, also set LDAP_ENCRYPTION_KEY (see below).
+docker compose up --build -d
+```
+
+Open `http://localhost:8080/login.php`. The default login is `admin` / `admin123`.
+Change the default password immediately after login.
+
+To stop the stack:
+```bash
+docker compose down
+```
+
+To remove the database volume and reset all data:
+```bash
+docker compose down -v
+```
+
 ### 📥 1. Download and Extract
 ```bash
 # Download the latest release
@@ -436,6 +457,7 @@ Update your web server configuration to include SSL settings and redirect HTTP t
    - Serial Number (must be unique)
    - Property Number (must be unique)
    - Use Case (Desktop, Laptop, Server, etc.)
+   - Base Site (Gathersburg, Boulder, or NCOE)
    - Location
 3. **Optional Information**:
    - Warranty End Date (YYYY-MM-DD format)
@@ -449,13 +471,21 @@ Update your web server configuration to include SSL settings and redirect HTTP t
    - Required field completion
 5. **Save**: Click "Add Item" to save with automatic audit logging
 
+#### Editing Inventory Items
+1. Open **Inventory** from the sidebar.
+2. Select the pencil (**Edit**) button for the item.
+3. Update the item details, including the required **Base Site**.
+4. Click **Save Changes**. The application validates required fields, unique serial and property numbers, and date formats before saving.
+
+Items entered before Base Site was added may show `-`; select the correct site when editing those records.
+
 #### Bulk Import Best Practices
 ```csv
 # Prepare your CSV with these exact headers:
-Make,Model,Serial Number,Property Number,Warranty End Date,Use Case,Location,On Site,Description,Assigned To,Purchase Date,Purchase Cost,Vendor,Status
+Make,Model,Serial Number,Property Number,Warranty End Date,Use Case,Base Site,Location,On Site,Description,Assigned To,Purchase Date,Purchase Cost,Vendor,Status
 
 # Example row:
-Dell,OptiPlex 7090,ABC123456789,PROP-001234,2025-12-31,Desktop,Main Office,Yes,Standard desktop computer,John Doe,2023-01-15,899.99,Dell Technologies,active
+Dell,OptiPlex 7090,ABC123456789,PROP-001234,2025-12-31,Desktop,Gathersburg,Main Office,Yes,Standard desktop computer,John Doe,2023-01-15,899.99,Dell Technologies,active
 ```
 
 ### 📊 Importing CSV Data
@@ -559,6 +589,7 @@ Assigned To: john.doe AND Status: active
 - Serial Number
 - Property Number
 - Use Case (must be: Desktop, Laptop, Server, Network Equipment, Storage System, Development)
+- Base Site (Gathersburg, Boulder, or NCOE)
 - Location
 
 ### Optional Fields
@@ -574,23 +605,24 @@ Assigned To: john.doe AND Status: active
 
 ### Sample CSV
 ```csv
-Make,Model,Serial Number,Property Number,Warranty End Date,Excess Date,Use Case,Location,On Site,Description,Assigned To,Purchase Date,Purchase Cost,Vendor,Status
-Dell,OptiPlex 7090,ABC123456789,PROP-001234,2025-12-31,,Desktop,Main Office,Yes,Standard desktop computer,John Doe,2023-01-15,899.99,Dell Technologies,active
-HP,ProBook 450,XYZ987654321,PROP-001235,2025-06-30,,Laptop,Remote Office 1,No,Standard laptop,Jane Smith,2023-03-20,1299.99,HP Inc,active
+Make,Model,Serial Number,Property Number,Warranty End Date,Excess Date,Use Case,Base Site,Location,On Site,Description,Assigned To,Purchase Date,Purchase Cost,Vendor,Status
+Dell,OptiPlex 7090,ABC123456789,PROP-001234,2025-12-31,,Desktop,Gathersburg,Main Office,Yes,Standard desktop computer,John Doe,2023-01-15,899.99,Dell Technologies,active
+HP,ProBook 450,XYZ987654321,PROP-001235,2025-06-30,,Laptop,Boulder,Remote Office 1,No,Standard laptop,Jane Smith,2023-03-20,1299.99,HP Inc,active
 ```
 
 ## LDAP/SSSD Configuration
 
-### Enable LDAP Authentication
-Edit `config/database.php`:
-```php
-define('LDAP_ENABLED', true);
-define('LDAP_HOST', 'ldap://your-domain-controller');
-define('LDAP_PORT', 389);
-define('LDAP_BASE_DN', 'dc=yourdomain,dc=com');
-define('LDAP_BIND_DN', 'cn=admin,dc=yourdomain,dc=com');
-define('LDAP_BIND_PASS', 'admin_password');
-```
+### Configure Active Directory or LDAP
+1. Generate a 32-byte encryption key: `php -r 'echo base64_encode(random_bytes(32)), PHP_EOL;'`
+2. Set `LDAP_ENCRYPTION_KEY` in the environment or Docker `.env`, then restart the app. **This key is required before saving a directory bind password.**
+   ```bash
+   docker compose up -d --force-recreate app
+   ```
+3. Sign in as an administrator and open **User Management → Directory Settings**.
+4. Enter the directory host, LDAPS/StartTLS transport, search base, bind account, and attribute mappings. Use **Test connection**, then save.
+5. In **User Management → Add User**, select **Active Directory / LDAP** as the authentication type and create the local application profile for that directory account.
+
+The bind password is stored encrypted in the database. Keep `LDAP_ENCRYPTION_KEY` backed up and private; losing it prevents decrypting the saved bind password. LDAP user logins use the configured username attribute and create an application user record on first successful login. Use a valid TLS certificate trusted by the application container.
 
 ### LDAP Group Mapping
 LDAP groups are automatically mapped to local groups based on the `ldap_group_dn` field in the groups table.
