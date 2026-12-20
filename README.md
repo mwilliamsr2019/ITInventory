@@ -34,6 +34,7 @@ A web-based IT asset inventory application built with PHP, MariaDB, and Bootstra
 - Local authentication with password hashing, password validation, and failed-login lockout.
 - LDAP/Active Directory authentication configured by an administrator; supports LDAP, LDAPS, and StartTLS.
 - Optional Okta OIDC single sign-on, with PIV authentication enforced by Okta policy.
+- Administrators can configure Okta OIDC from User Management; the client secret is encrypted in the database.
 - Admin, manager, and user roles; user management and directory settings are admin-only. User groups and LDAP group mapping are supported.
 - Database-backed sessions with a configurable timeout.
 
@@ -147,9 +148,12 @@ DB_USER=inventory_user
 DB_PASS="replace_with_the_same_strong_password"
 DB_CHARSET=utf8mb4
 SESSION_COOKIE_SECURE=true
+# Generate with: php -r 'echo base64_encode(random_bytes(32)), PHP_EOL;'
+OKTA_ENCRYPTION_KEY=
 ```
 
 `config/database.php` loads this file automatically if it exists, while allowing process environment variables to take precedence. `ITINVENTORY_ENV_FILE` can override the file path. The Apache/PHP-FPM account must be able to read the file; on Debian/Ubuntu this is commonly `www-data`.
+Set `OKTA_ENCRYPTION_KEY` before saving an Okta client secret through **User Management > Okta Settings**. Back up this key separately; losing it prevents decrypting the saved secret.
 
 #### Import Database Schema
 ```bash

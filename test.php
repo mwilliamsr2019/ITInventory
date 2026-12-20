@@ -7,6 +7,7 @@ require_once 'includes/db_connect.php';
 require_once 'includes/functions.php';
 require_once 'classes/User.php';
 require_once 'classes/Inventory.php';
+require_once 'classes/OktaConfig.php';
 if (file_exists(__DIR__ . '/vendor/autoload.php')) {
     require_once __DIR__ . '/vendor/autoload.php';
 }
@@ -66,6 +67,9 @@ test("Database name configured", defined('DB_NAME') && !empty(DB_NAME));
 test("Session timeout configured", defined('SESSION_TIMEOUT') && SESSION_TIMEOUT > 0);
 test("Password minimum length configured", defined('PASSWORD_MIN_LENGTH') && PASSWORD_MIN_LENGTH > 0);
 test("Okta sign-in configuration flag defined", defined('OKTA_ENABLED'));
+test("Okta configuration class exists", class_exists('OktaConfig'));
+test("Okta config enabled check exists", method_exists('OktaConfig', 'isEnabled'));
+test("Okta config save method exists", method_exists('OktaConfig', 'save'));
 test("Okta OIDC client dependency is installed", class_exists('Jumbojett\\OpenIDConnectClient'));
 echo "\n";
 
@@ -180,10 +184,13 @@ $requiredFiles = [
     'classes/User.php',
     'classes/Inventory.php',
     'classes/DirectoryConfig.php',
+    'classes/OktaConfig.php',
     'classes/OktaOIDC.php',
     'login.php',
     'okta_login.php',
     'okta_callback.php',
+    'okta_settings.php',
+    'view_user.php',
     'dashboard.php',
     'inventory.php',
     'add_item.php',
@@ -198,6 +205,7 @@ $requiredFiles = [
     'setup.php',
     'sql/schema.sql',
     'sql/migrations/2026-12-20-add-okta-auth-type.sql',
+    'sql/migrations/2026-12-20-add-okta-config.sql',
     'composer.json',
     'composer.lock',
     'okta_piv.md',
@@ -217,6 +225,7 @@ test("PHP version >= 8.3", PHP_VERSION_ID >= 80300);
 test("PDO extension loaded", extension_loaded('pdo'));
 test("PDO MySQL extension loaded", extension_loaded('pdo_mysql'));
 test("cURL extension loaded", extension_loaded('curl'));
+test("Sodium extension loaded", extension_loaded('sodium'));
 test("JSON extension loaded", extension_loaded('json'));
 test("Session extension loaded", extension_loaded('session'));
 echo "\n";

@@ -31,10 +31,13 @@ $requiredFiles = [
     'classes/User.php',
     'classes/Inventory.php',
     'classes/DirectoryConfig.php',
+    'classes/OktaConfig.php',
     'classes/OktaOIDC.php',
     'login.php',
     'okta_login.php',
     'okta_callback.php',
+    'okta_settings.php',
+    'view_user.php',
     'dashboard.php',
     'inventory.php',
     'add_item.php',
@@ -49,6 +52,7 @@ $requiredFiles = [
     'setup.php',
     'sql/schema.sql',
     'sql/migrations/2026-12-20-add-okta-auth-type.sql',
+    'sql/migrations/2026-12-20-add-okta-config.sql',
     'composer.json',
     'composer.lock',
     'assets/css/style.css',
@@ -90,10 +94,13 @@ $phpFiles = [
     'classes/User.php',
     'classes/Inventory.php',
     'classes/DirectoryConfig.php',
+    'classes/OktaConfig.php',
     'classes/OktaOIDC.php',
     'login.php',
     'okta_login.php',
     'okta_callback.php',
+    'okta_settings.php',
+    'view_user.php',
     'dashboard.php',
     'inventory.php',
     'add_item.php',
@@ -150,9 +157,12 @@ if (file_exists('classes/User.php') && file_exists('includes/db_connect.php')) {
     include 'config/database.php';
     include 'includes/db_connect.php';
     include 'classes/User.php';
+    include 'classes/OktaConfig.php';
     
     test("User class defined", class_exists('User'));
     test("User::authenticate method exists", method_exists('User', 'authenticate'));
+    test("OktaConfig class defined", class_exists('OktaConfig'));
+    test("OktaConfig::save method exists", method_exists('OktaConfig', 'save'));
     test("User::logout method exists", method_exists('User', 'logout'));
     test("User::isLoggedIn method exists", method_exists('User', 'isLoggedIn'));
     test("User::requireLogin method exists", method_exists('User', 'requireLogin'));
@@ -247,6 +257,7 @@ if (defined('UPLOAD_MAX_SIZE')) {
     test("Upload max size <= 50MB", UPLOAD_MAX_SIZE <= 50 * 1024 * 1024);
 }
 test("cURL extension loaded for OIDC", extension_loaded('curl'));
+test("Sodium extension loaded for encrypted Okta secrets", extension_loaded('sodium'));
 echo "\n";
 
 // Summary

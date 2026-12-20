@@ -7,10 +7,6 @@ setSecurityHeaders();
 setNoCacheHeaders();
 
 try {
-    if (!OKTA_ENABLED) {
-        throw new RuntimeException('Okta sign-in is disabled');
-    }
-
     $expectedNonce = $_SESSION['openid_connect_nonce'] ?? '';
     if (!is_string($expectedNonce) || $expectedNonce === '') {
         throw new RuntimeException('Okta authentication state is missing');
@@ -42,7 +38,8 @@ try {
     }
 
     $audiences = is_array($claims->aud) ? $claims->aud : [$claims->aud];
-    if (!in_array(OKTA_CLIENT_ID, $audiences, true) || $claims->iss !== rtrim(OKTA_ISSUER, '/')) {
+    $settings = OktaConfig::get();
+    if (!in_array($settings['client_id'], $audiences, true) || $claims->iss !== rtrim($settings['issuer'], '/')) {
         throw new RuntimeException('Okta token issuer or audience did not match configuration');
     }
 

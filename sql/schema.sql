@@ -44,6 +44,17 @@ CREATE TABLE IF NOT EXISTS directory_config (
     updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
 );
 
+-- Okta OIDC settings; the client secret is encrypted by the application
+CREATE TABLE IF NOT EXISTS okta_config (
+    id TINYINT UNSIGNED PRIMARY KEY,
+    enabled BOOLEAN NOT NULL DEFAULT FALSE,
+    issuer VARCHAR(512) NOT NULL DEFAULT '',
+    client_id VARCHAR(255) NOT NULL DEFAULT '',
+    client_secret_encrypted TEXT NULL,
+    redirect_uri VARCHAR(1024) NOT NULL DEFAULT '',
+    updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
+);
+
 -- Groups table for role-based access control
 CREATE TABLE IF NOT EXISTS groups (
     id INT AUTO_INCREMENT PRIMARY KEY,

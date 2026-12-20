@@ -2,10 +2,18 @@
 require_once __DIR__ . '/includes/session.php';
 require_once 'includes/functions.php';
 require_once 'classes/User.php';
+require_once 'classes/OktaConfig.php';
 
 // Redirect if already logged in
 if (User::isLoggedIn()) {
     redirect('dashboard.php');
+}
+
+$oktaEnabled = false;
+try {
+    $oktaEnabled = OktaConfig::isEnabled();
+} catch (Throwable $e) {
+    error_log('Unable to load Okta settings: ' . $e->getMessage());
 }
 
 $error = $_SESSION['auth_error'] ?? '';
@@ -84,7 +92,7 @@ setNoCacheHeaders();
                             </div>
                         </form>
 
-                        <?php if (OKTA_ENABLED): ?>
+                        <?php if ($oktaEnabled): ?>
                             <div class="d-grid mt-3">
                                 <a href="okta_login.php" class="btn btn-outline-primary">Sign in with Okta</a>
                             </div>

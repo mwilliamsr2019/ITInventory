@@ -34,27 +34,32 @@ Only active application accounts created by an administrator with **Okta OIDC** 
 
 ## Configure the application
 
-Set these values in the protected native environment file or Docker Compose `.env` file:
+Generate a 32-byte encryption key and set `OKTA_ENCRYPTION_KEY` in the protected native environment file or Docker Compose `.env` file:
 
 ```ini
-OKTA_ENABLED=true
-OKTA_ISSUER=https://your-okta-domain/oauth2/default
-OKTA_CLIENT_ID=your-client-id
-OKTA_CLIENT_SECRET="your-client-secret"
-OKTA_REDIRECT_URI=https://utest.ricernet.com/inventory/okta_callback.php
+OKTA_ENCRYPTION_KEY=base64-encoded-32-byte-key
 SESSION_COOKIE_SECURE=true
 ```
 
-For native installs, `config/database.php` loads `/etc/it-inventory/it-inventory.env` automatically; ensure the PHP service account can read it. Keep the file outside the web root and never commit client secrets. `ITINVENTORY_ENV_FILE` can select a different path.
+Generate the key with:
 
-For Docker, set the same Okta values in the project `.env` and rebuild/recreate the app container. Keep the container port private behind a TLS-enabled reverse proxy.
+```bash
+php -r 'echo base64_encode(random_bytes(32)), PHP_EOL;'
+```
+
+For native installs, `config/database.php` loads `/etc/it-inventory/it-inventory.env` automatically; ensure the PHP service account can read it. Keep the file outside the web root and never commit secrets. `ITINVENTORY_ENV_FILE` can select a different path. For Docker, add the key to the project `.env` and recreate the app container. Keep the container port private behind a TLS-enabled reverse proxy.
+
+Sign in as an administrator and open **User Management > Okta Settings**. Enter the issuer URL, client ID, client secret, and exact HTTPS redirect URI, then enable Okta sign-in and save. The client secret is encrypted before it is stored in the database; it is never displayed after saving. Keep a secure backup of `OKTA_ENCRYPTION_KEY` because the stored secret cannot be used if the key is lost.
+
+Existing environment-based `OKTA_*` settings remain supported as defaults until Okta settings are saved through the web interface. Once a database configuration exists, it takes precedence over those values.
 
 ## Migrate and provision users
 
-Fresh databases include the Okta authentication type. For an existing installation, back up the database and apply the migration:
+Fresh databases include the Okta authentication type. For an existing installation, back up the database and apply both migrations:
 
 ```bash
 mysql -u inventory_user -p it_inventory < sql/migrations/2026-12-20-add-okta-auth-type.sql
+mysql -u inventory_user -p it_inventory < sql/migrations/2026-12-20-add-okta-config.sql
 ```
 
 An administrator then opens **User Management → Add User**, selects **Okta OIDC**, and creates an active account with the user's verified Okta email address and appropriate application role/groups. The application does not auto-provision accounts or assign roles from Okta claims.

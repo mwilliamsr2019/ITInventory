@@ -10,11 +10,6 @@ if (User::isLoggedIn()) {
     redirect('dashboard.php');
 }
 
-if (!OKTA_ENABLED) {
-    $_SESSION['auth_error'] = 'Okta sign-in is not enabled.';
-    redirect('login.php');
-}
-
 try {
     require_once __DIR__ . '/classes/OktaOIDC.php';
     OktaOIDC::createClient()->authenticate();

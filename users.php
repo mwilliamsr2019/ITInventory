@@ -3,6 +3,7 @@ require_once __DIR__ . '/includes/session.php';
 require_once 'includes/functions.php';
 require_once 'classes/User.php';
 require_once 'classes/DirectoryConfig.php';
+require_once 'classes/OktaConfig.php';
 
 // Check if user is logged in and has admin role
 User::requireRole('admin');
@@ -13,6 +14,7 @@ setNoCacheHeaders();
 $user = new User();
 $db = Database::getInstance();
 $directorySettings = DirectoryConfig::get();
+$oktaEnabled = OktaConfig::isEnabled();
 $error = '';
 $success = '';
 
@@ -67,7 +69,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 // Get all users
 $usersStmt = $db->prepare("
     SELECT u.*,
-           GROUP_CONCAT(g.name SEPARATOR ', ') as groups
+           GROUP_CONCAT(DISTINCT g.name SEPARATOR ', ') as groups,
+           GROUP_CONCAT(DISTINCT ug.group_id ORDER BY ug.group_id) as group_ids
     FROM users u
     LEFT JOIN user_groups ug ON u.id = ug.user_id
     LEFT JOIN groups g ON ug.group_id = g.id
@@ -83,7 +86,7 @@ $groupsStmt->execute();
 $groups = $groupsStmt->fetchAll();
 
 function createUser($data) {
-    global $db, $directorySettings;
+    global $db, $directorySettings, $oktaEnabled;
     
     // Validate required fields
     $requiredFields = ['username', 'email', 'first_name', 'last_name', 'role'];
@@ -105,7 +108,7 @@ function createUser($data) {
         return ['success' => false, 'message' => 'Invalid role'];
     }
     $allowedAuthTypes = ['local', 'ldap', 'sssd'];
-    if (OKTA_ENABLED) {
+    if ($oktaEnabled) {
         $allowedAuthTypes[] = 'okta';
     }
     if (!in_array($authType, $allowedAuthTypes, true)) {
@@ -371,6 +374,9 @@ function resetUserPassword($data) {
                         <a href="directory_settings.php" class="btn btn-sm btn-outline-secondary me-2">
                             <i class="bi bi-diagram-3"></i> Directory Settings
                         </a>
+                        <a href="okta_settings.php" class="btn btn-sm btn-outline-secondary me-2">
+                            <i class="bi bi-shield-lock"></i> Okta Settings
+                        </a>
                         <button type="button" class="btn btn-sm btn-primary" data-bs-toggle="modal" data-bs-target="#addUserModal">
                             <i class="bi bi-plus"></i> Add User
                         </button>
@@ -413,7 +419,7 @@ function resetUserPassword($data) {
                                 </thead>
                                 <tbody>
                                     <?php foreach ($users as $user): ?>
-                                        <tr>
+                                        <tr id="user-<?php echo (int)$user['id']; ?>">
                                             <td><?php echo $user['id']; ?></td>
                                             <td><?php echo sanitizeInput($user['username']); ?></td>
                                             <td><?php echo sanitizeInput($user['first_name'] . ' ' . $user['last_name']); ?></td>
@@ -441,7 +447,16 @@ function resetUserPassword($data) {
                                                     <button type="button" class="btn btn-info" onclick="viewUser(<?php echo $user['id']; ?>)">
                                                         <i class="bi bi-eye"></i>
                                                     </button>
-                                                    <button type="button" class="btn btn-warning" onclick="editUser(<?php echo $user['id']; ?>)">
+                                                    <button type="button" class="btn btn-warning" aria-label="Edit user"
+                                                        data-id="<?php echo (int)$user['id']; ?>"
+                                                        data-username="<?php echo htmlspecialchars($user['username'], ENT_QUOTES, 'UTF-8'); ?>"
+                                                        data-email="<?php echo htmlspecialchars($user['email'], ENT_QUOTES, 'UTF-8'); ?>"
+                                                        data-first-name="<?php echo htmlspecialchars($user['first_name'], ENT_QUOTES, 'UTF-8'); ?>"
+                                                        data-last-name="<?php echo htmlspecialchars($user['last_name'], ENT_QUOTES, 'UTF-8'); ?>"
+                                                        data-role="<?php echo htmlspecialchars($user['role'], ENT_QUOTES, 'UTF-8'); ?>"
+                                                        data-is-active="<?php echo (int)$user['is_active']; ?>"
+                                                        data-group-ids="<?php echo htmlspecialchars($user['group_ids'] ?? '', ENT_QUOTES, 'UTF-8'); ?>"
+                                                        onclick="editUser(this)">
                                                         <i class="bi bi-pencil"></i>
                                                     </button>
                                                     <?php if ($user['auth_type'] === 'local'): ?>
@@ -527,7 +542,7 @@ function resetUserPassword($data) {
                                         <?php if ($directorySettings['enabled']): ?>
                                             <option value="ldap">Active Directory / LDAP</option>
                                         <?php endif; ?>
-                                        <?php if (OKTA_ENABLED): ?>
+                                        <?php if ($oktaEnabled): ?>
                                             <option value="okta">Okta OIDC</option>
                                         <?php endif; ?>
                                     </select>
@@ -561,14 +576,92 @@ function resetUserPassword($data) {
         </div>
     </div>
     
+    <!-- Edit User Modal -->
+    <div class="modal fade" id="editUserModal" tabindex="-1" aria-labelledby="editUserModalLabel" aria-hidden="true">
+        <div class="modal-dialog modal-lg">
+            <div class="modal-content">
+                <form method="POST">
+                    <input type="hidden" name="csrf_token" value="<?php echo generateCSRFToken(); ?>">
+                    <input type="hidden" name="action" value="update">
+                    <input type="hidden" id="editUserId" name="user_id">
+
+                    <div class="modal-header">
+                        <h5 class="modal-title" id="editUserModalLabel">Edit User</h5>
+                        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                    </div>
+                    <div class="modal-body">
+                        <div class="mb-3">
+                            <label for="editUsername" class="form-label">Username</label>
+                            <input type="text" class="form-control" id="editUsername" readonly>
+                        </div>
+                        <div class="row">
+                            <div class="col-md-6 mb-3">
+                                <label for="editEmail" class="form-label">Email</label>
+                                <input type="email" class="form-control" id="editEmail" name="email" required>
+                            </div>
+                            <div class="col-md-6 mb-3">
+                                <label for="editRole" class="form-label">Role</label>
+                                <select class="form-select" id="editRole" name="role" required>
+                                    <option value="user">User</option>
+                                    <option value="manager">Manager</option>
+                                    <option value="admin">Admin</option>
+                                </select>
+                            </div>
+                        </div>
+                        <div class="row">
+                            <div class="col-md-6 mb-3">
+                                <label for="editFirstName" class="form-label">First name</label>
+                                <input type="text" class="form-control" id="editFirstName" name="first_name" required>
+                            </div>
+                            <div class="col-md-6 mb-3">
+                                <label for="editLastName" class="form-label">Last name</label>
+                                <input type="text" class="form-control" id="editLastName" name="last_name" required>
+                            </div>
+                        </div>
+                        <div class="mb-3">
+                            <label for="editGroups" class="form-label">Groups</label>
+                            <select class="form-select" id="editGroups" name="groups[]" multiple size="4">
+                                <?php foreach ($groups as $group): ?>
+                                    <option value="<?php echo (int)$group['id']; ?>"><?php echo sanitizeInput($group['name']); ?></option>
+                                <?php endforeach; ?>
+                            </select>
+                            <small class="form-text text-muted">Hold Ctrl/Cmd to select multiple groups</small>
+                        </div>
+                        <div class="form-check">
+                            <input class="form-check-input" type="checkbox" id="editIsActive" name="is_active">
+                            <label class="form-check-label" for="editIsActive">Active</label>
+                        </div>
+                    </div>
+                    <div class="modal-footer">
+                        <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+                        <button type="submit" class="btn btn-primary">Save Changes</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.1.3/dist/js/bootstrap.bundle.min.js"></script>
     <script>
         function viewUser(id) {
             window.location.href = 'view_user.php?id=' + id;
         }
         
-        function editUser(id) {
-            window.location.href = 'edit_user.php?id=' + id;
+        function editUser(button) {
+            const user = button.dataset;
+            document.getElementById('editUserId').value = user.id;
+            document.getElementById('editUsername').value = user.username;
+            document.getElementById('editEmail').value = user.email;
+            document.getElementById('editFirstName').value = user.firstName;
+            document.getElementById('editLastName').value = user.lastName;
+            document.getElementById('editRole').value = user.role;
+            document.getElementById('editIsActive').checked = user.isActive === '1';
+
+            const selectedGroups = new Set(user.groupIds ? user.groupIds.split(',') : []);
+            document.querySelectorAll('#editGroups option').forEach(option => {
+                option.selected = selectedGroups.has(option.value);
+            });
+            bootstrap.Modal.getOrCreateInstance(document.getElementById('editUserModal')).show();
         }
         
         function resetPassword(id) {
