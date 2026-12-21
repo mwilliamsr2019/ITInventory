@@ -158,6 +158,17 @@ function directoryFormValue(array $values, string $key): string {
                                 </div>
                             </div>
 
+                            <h5>Directory group role mapping</h5>
+                            <p class="form-text">Enter both group DNs to restrict directory sign-in to direct members. Administrators take precedence if a user belongs to both groups; viewers have read-only inventory access. Roles are refreshed at sign-in. Leave both blank to retain existing directory access behavior.</p>
+                            <div class="mb-3">
+                                <label for="admin_group_dn" class="form-label">Administrator group DN</label>
+                                <input class="form-control" id="admin_group_dn" name="admin_group_dn" maxlength="1024" value="<?php echo directoryFormValue($formValues, 'admin_group_dn'); ?>" placeholder="cn=divAdmins,ou=771,dc=example,dc=com">
+                            </div>
+                            <div class="mb-3">
+                                <label for="viewer_group_dn" class="form-label">Viewer group DN</label>
+                                <input class="form-control" id="viewer_group_dn" name="viewer_group_dn" maxlength="1024" value="<?php echo directoryFormValue($formValues, 'viewer_group_dn'); ?>" placeholder="cn=771Users,ou=771,dc=example,dc=com">
+                            </div>
+
                             <div class="alert alert-info">
                                 The bind password is encrypted using <code>LDAP_ENCRYPTION_KEY</code>. Generate a key with
                                 <code>php -r 'echo base64_encode(random_bytes(32)), PHP_EOL;'</code>, put it in your

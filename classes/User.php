@@ -95,6 +95,9 @@ class User {
     }
     
     private function authenticateLDAP(string $username, string $password, array $config): bool {
+        if ($password === '') {
+            return false;
+        }
         if (!function_exists('ldap_connect')) {
             error_log('Directory authentication is enabled but the PHP LDAP extension is unavailable.');
             return false;
@@ -136,20 +139,55 @@ class User {
             if ($entries['count'] !== 1 || empty($entries[0]['dn'])) {
                 return false;
             }
+
+            $adminGroup = $config['admin_group_dn'] ?? '';
+            $viewerGroup = $config['viewer_group_dn'] ?? '';
+            $mappedRole = null;
+            $isAdminMember = false;
+            $isViewerMember = false;
+            if ($adminGroup !== '' || $viewerGroup !== '') {
+                if ($adminGroup === '' || $viewerGroup === '') {
+                    throw new RuntimeException('Both directory group DNs must be configured.');
+                }
+                $isAdminMember = $this->isDirectDirectoryMember($ldap, $entries[0]['dn'], $adminGroup);
+                $isViewerMember = $this->isDirectDirectoryMember($ldap, $entries[0]['dn'], $viewerGroup);
+                if ($isAdminMember) {
+                    $mappedRole = 'admin';
+                } elseif ($isViewerMember) {
+                    $mappedRole = 'viewer';
+                } else {
+                    return false;
+                }
+            }
             if (!@ldap_bind($ldap, $entries[0]['dn'], $password)) {
                 return false;
             }
 
-            $stmt = $this->db->prepare("SELECT * FROM users WHERE username = ? AND auth_type IN ('ldap', 'sssd')");
-            $stmt->execute([$username]);
-            $user = $stmt->fetch();
-            if (!$user) {
-                $this->createUserFromLDAP($entries[0], $username, $config);
+            $user = $this->db->transaction(function () use ($username, $entries, $config, $mappedRole, $isAdminMember, $isViewerMember) {
+                $stmt = $this->db->prepare("SELECT * FROM users WHERE username = ? AND auth_type IN ('ldap', 'sssd')");
                 $stmt->execute([$username]);
                 $user = $stmt->fetch();
-            }
+                if (!$user) {
+                    $this->createUserFromLDAP($entries[0], $username, $config, $mappedRole ?? 'user');
+                    $stmt->execute([$username]);
+                    $user = $stmt->fetch();
+                }
 
-            if (!$user || !$user['is_active']) {
+                if (!$user || !$user['is_active']) {
+                    return null;
+                }
+                if ($mappedRole !== null) {
+                    $this->syncDirectoryRoleGroups((int)$user['id'], $isAdminMember, $isViewerMember);
+                    if ($user['role'] !== $mappedRole) {
+                        $stmt = $this->db->prepare("UPDATE users SET role = ? WHERE id = ?");
+                        $stmt->execute([$mappedRole, $user['id']]);
+                        $user['role'] = $mappedRole;
+                    }
+                }
+                return $user;
+            });
+
+            if (!$user) {
                 return false;
             }
 
@@ -162,16 +200,51 @@ class User {
         }
     }
 
-    private function createUserFromLDAP(array $ldapEntry, string $username, array $config): void {
+    private function isDirectDirectoryMember($ldap, string $userDn, string $groupDn): bool {
+        $filter = '(memberOf=' . ldap_escape($groupDn, '', LDAP_ESCAPE_FILTER) . ')';
+        $result = @ldap_read($ldap, $userDn, $filter, ['1.1']);
+        if ($result === false) {
+            throw new RuntimeException('Directory group membership lookup failed.');
+        }
+        $count = ldap_count_entries($ldap, $result);
+        if ($count === false) {
+            throw new RuntimeException('Directory group membership lookup failed.');
+        }
+        return $count === 1;
+    }
+
+    private function syncDirectoryRoleGroups(int $userId, bool $isAdmin, bool $isViewer): void {
+        $stmt = $this->db->prepare("SELECT id, name FROM groups WHERE name IN ('Administrators', 'Viewers')");
+        $stmt->execute();
+        $groups = [];
+        foreach ($stmt->fetchAll() as $group) {
+            $groups[strtolower($group['name'])] = (int)$group['id'];
+        }
+        if (!isset($groups['administrators'], $groups['viewers'])) {
+            throw new RuntimeException('Default Administrators and Viewers groups are required for directory role mapping.');
+        }
+
+        $stmt = $this->db->prepare("DELETE FROM user_groups WHERE user_id = ? AND group_id IN (?, ?)");
+        $stmt->execute([$userId, $groups['administrators'], $groups['viewers']]);
+        $stmt = $this->db->prepare("INSERT INTO user_groups (user_id, group_id) VALUES (?, ?)");
+        if ($isAdmin) {
+            $stmt->execute([$userId, $groups['administrators']]);
+        }
+        if ($isViewer) {
+            $stmt->execute([$userId, $groups['viewers']]);
+        }
+    }
+
+    private function createUserFromLDAP(array $ldapEntry, string $username, array $config, string $role): void {
         $email = $ldapEntry[strtolower($config['email_attribute'])][0] ?? $username . '@directory.invalid';
         $firstName = $ldapEntry[strtolower($config['first_name_attribute'])][0] ?? $username;
         $lastName = $ldapEntry[strtolower($config['last_name_attribute'])][0] ?? 'User';
         
         $stmt = $this->db->prepare("
             INSERT INTO users (username, password_hash, email, first_name, last_name, auth_type, role) 
-            VALUES (?, '', ?, ?, ?, 'ldap', 'user')
+            VALUES (?, '', ?, ?, ?, 'ldap', ?)
         ");
-        $stmt->execute([$username, $email, $firstName, $lastName]);
+        $stmt->execute([$username, $email, $firstName, $lastName, $role]);
         
         // Assign to default LDAP group if configured
         $this->assignLDAPGroups($username, $ldapEntry);

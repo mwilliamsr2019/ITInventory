@@ -66,11 +66,13 @@ $sites = $inventory->getSites();
                 <div class="d-flex justify-content-between flex-wrap flex-md-nowrap align-items-center pt-3 pb-2 mb-3 border-bottom">
                     <h1 class="h2">Inventory</h1>
                     <div class="btn-toolbar mb-2 mb-md-0">
+                        <?php if ($_SESSION['role'] !== 'viewer'): ?>
                         <div class="btn-group me-2">
                             <a href="add_item.php" class="btn btn-sm btn-primary">
                                 <i class="bi bi-plus"></i> Add Item
                             </a>
                         </div>
+                        <?php endif; ?>
                         <div class="btn-group me-2">
                             <a href="export.php" class="btn btn-sm btn-outline-secondary">
                                 <i class="bi bi-download"></i> Export
@@ -248,6 +250,7 @@ $sites = $inventory->getSites();
                                                         <a href="view_item.php?id=<?php echo $item['id']; ?>" class="btn btn-info" title="View">
                                                             <i class="bi bi-eye"></i>
                                                         </a>
+                                                        <?php if ($_SESSION['role'] !== 'viewer'): ?>
                                                         <a href="edit_item.php?id=<?php echo $item['id']; ?>" class="btn btn-warning" title="Edit">
                                                             <i class="bi bi-pencil"></i>
                                                         </a>
@@ -255,6 +258,7 @@ $sites = $inventory->getSites();
                                                                 onclick="confirmDelete(<?php echo $item['id']; ?>)">
                                                             <i class="bi bi-trash"></i>
                                                         </button>
+                                                        <?php endif; ?>
                                                     </div>
                                                 </td>
                                             </tr>

@@ -112,6 +112,9 @@ try {
             <?php
             // Render main menu items
             foreach ($mainMenuItems as [$page, $icon, $text]) {
+                if ($userRole === 'viewer' && in_array($page, ['add_item.php', 'import.php'], true)) {
+                    continue;
+                }
                 echo renderNavLink($page, $icon, $text, $page);
             }
             ?>

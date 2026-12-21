@@ -4,7 +4,7 @@ require_once 'includes/functions.php';
 require_once 'classes/Inventory.php';
 require_once 'classes/User.php';
 
-User::requireLogin();
+User::requireRole(['admin', 'manager', 'user']);
 setSecurityHeaders();
 setNoCacheHeaders();
 

@@ -5,7 +5,7 @@ require_once 'classes/Inventory.php';
 require_once 'classes/User.php';
 
 // Check if user is logged in
-User::requireLogin();
+User::requireRole(['admin', 'manager', 'user']);
 
 setSecurityHeaders();
 setNoCacheHeaders();

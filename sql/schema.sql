@@ -14,7 +14,7 @@ CREATE TABLE IF NOT EXISTS users (
     first_name VARCHAR(50) NOT NULL,
     last_name VARCHAR(50) NOT NULL,
     auth_type ENUM('local', 'ldap', 'sssd', 'okta') DEFAULT 'local',
-    role ENUM('admin', 'manager', 'user') DEFAULT 'user',
+    role ENUM('admin', 'manager', 'user', 'viewer') DEFAULT 'user',
     is_active BOOLEAN DEFAULT TRUE,
     last_login DATETIME NULL,
     failed_login_attempts INT DEFAULT 0,
@@ -41,6 +41,8 @@ CREATE TABLE IF NOT EXISTS directory_config (
     email_attribute VARCHAR(64) NOT NULL DEFAULT 'mail',
     first_name_attribute VARCHAR(64) NOT NULL DEFAULT 'givenName',
     last_name_attribute VARCHAR(64) NOT NULL DEFAULT 'sn',
+    admin_group_dn VARCHAR(1024) NOT NULL DEFAULT '',
+    viewer_group_dn VARCHAR(1024) NOT NULL DEFAULT '',
     updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
 );
 

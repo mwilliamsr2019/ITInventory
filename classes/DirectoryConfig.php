@@ -25,9 +25,28 @@ class DirectoryConfig {
                 email_attribute VARCHAR(64) NOT NULL DEFAULT 'mail',
                 first_name_attribute VARCHAR(64) NOT NULL DEFAULT 'givenName',
                 last_name_attribute VARCHAR(64) NOT NULL DEFAULT 'sn',
+                admin_group_dn VARCHAR(1024) NOT NULL DEFAULT '',
+                viewer_group_dn VARCHAR(1024) NOT NULL DEFAULT '',
                 updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
             )
         ");
+
+        $db = Database::getInstance();
+        foreach (['admin_group_dn', 'viewer_group_dn'] as $column) {
+            if (!$db->fetchOne("SHOW COLUMNS FROM directory_config LIKE '$column'")) {
+                try {
+                    $db->getConnection()->exec("ALTER TABLE directory_config ADD COLUMN $column VARCHAR(1024) NOT NULL DEFAULT ''");
+                } catch (PDOException $e) {
+                    if (!$db->fetchOne("SHOW COLUMNS FROM directory_config LIKE '$column'")) {
+                        throw $e;
+                    }
+                }
+            }
+        }
+        $roleColumn = $db->fetchOne("SHOW COLUMNS FROM users LIKE 'role'");
+        if ($roleColumn && strpos($roleColumn['Type'], "'viewer'") === false) {
+            $db->getConnection()->exec("ALTER TABLE users MODIFY COLUMN role ENUM('admin', 'manager', 'user', 'viewer') DEFAULT 'user'");
+        }
         self::$tableReady = true;
     }
 
@@ -67,8 +86,8 @@ class DirectoryConfig {
             INSERT INTO directory_config (
                 id, enabled, directory_type, host, port, transport, base_dn, bind_dn,
                 bind_password_encrypted, username_attribute, email_attribute,
-                first_name_attribute, last_name_attribute
-            ) VALUES (1, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                first_name_attribute, last_name_attribute, admin_group_dn, viewer_group_dn
+            ) VALUES (1, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             ON DUPLICATE KEY UPDATE
                 enabled = VALUES(enabled),
                 directory_type = VALUES(directory_type),
@@ -81,10 +100,12 @@ class DirectoryConfig {
                 username_attribute = VALUES(username_attribute),
                 email_attribute = VALUES(email_attribute),
                 first_name_attribute = VALUES(first_name_attribute),
-                last_name_attribute = VALUES(last_name_attribute)
+                last_name_attribute = VALUES(last_name_attribute),
+                admin_group_dn = VALUES(admin_group_dn),
+                viewer_group_dn = VALUES(viewer_group_dn)
         ");
         $stmt->execute([
-            $settings['enabled'],
+            (int)$settings['enabled'],
             $settings['directory_type'],
             $settings['host'],
             $settings['port'],
@@ -95,7 +116,9 @@ class DirectoryConfig {
             $settings['username_attribute'],
             $settings['email_attribute'],
             $settings['first_name_attribute'],
-            $settings['last_name_attribute']
+            $settings['last_name_attribute'],
+            $settings['admin_group_dn'],
+            $settings['viewer_group_dn']
         ]);
 
         return self::get();
@@ -160,7 +183,9 @@ class DirectoryConfig {
             'username_attribute' => (defined('LDAP_ENABLED') && LDAP_ENABLED) ? 'uid' : 'sAMAccountName',
             'email_attribute' => 'mail',
             'first_name_attribute' => 'givenName',
-            'last_name_attribute' => 'sn'
+            'last_name_attribute' => 'sn',
+            'admin_group_dn' => '',
+            'viewer_group_dn' => ''
         ];
     }
 
@@ -177,7 +202,9 @@ class DirectoryConfig {
             'username_attribute' => self::stringValue($input, 'username_attribute', 'sAMAccountName'),
             'email_attribute' => self::stringValue($input, 'email_attribute', 'mail'),
             'first_name_attribute' => self::stringValue($input, 'first_name_attribute', 'givenName'),
-            'last_name_attribute' => self::stringValue($input, 'last_name_attribute', 'sn')
+            'last_name_attribute' => self::stringValue($input, 'last_name_attribute', 'sn'),
+            'admin_group_dn' => self::stringValue($input, 'admin_group_dn', ''),
+            'viewer_group_dn' => self::stringValue($input, 'viewer_group_dn', '')
         ];
 
         if (!is_string($settings['directory_type']) || !is_string($settings['transport'])) {
@@ -204,6 +231,19 @@ class DirectoryConfig {
         if ($settings['enabled'] &&
             ($settings['host'] === '' || $settings['base_dn'] === '' || $settings['bind_dn'] === '')) {
             throw new InvalidArgumentException('Server host, search base DN, and bind account DN are required when directory authentication is enabled.');
+        }
+        if (($settings['admin_group_dn'] === '') !== ($settings['viewer_group_dn'] === '')) {
+            throw new InvalidArgumentException('Enter both administrator and viewer group DNs, or leave both blank.');
+        }
+        if ($settings['admin_group_dn'] !== '') {
+            foreach (['admin_group_dn', 'viewer_group_dn'] as $key) {
+                if (strlen($settings[$key]) > 1024 || !function_exists('ldap_explode_dn') || @ldap_explode_dn($settings[$key], 0) === false) {
+                    throw new InvalidArgumentException('Enter valid administrator and viewer group DNs.');
+                }
+            }
+            if (strcasecmp($settings['admin_group_dn'], $settings['viewer_group_dn']) === 0) {
+                throw new InvalidArgumentException('Administrator and viewer groups must be different.');
+            }
         }
 
         return $settings;

@@ -104,7 +104,7 @@ function createUser($data) {
     $authType = sanitizeInput($data['auth_type'] ?? 'local');
     $isActive = isset($data['is_active']) ? 1 : 0;
 
-    if (!in_array($role, ['admin', 'manager', 'user'], true)) {
+    if (!in_array($role, ['admin', 'manager', 'user', 'viewer'], true)) {
         return ['success' => false, 'message' => 'Invalid role'];
     }
     $allowedAuthTypes = ['local', 'ldap', 'sssd'];
@@ -218,7 +218,7 @@ function updateUser($data) {
     $role = sanitizeInput($data['role']);
     $isActive = isset($data['is_active']) ? 1 : 0;
 
-    if (!in_array($role, ['admin', 'manager', 'user'], true)) {
+    if (!in_array($role, ['admin', 'manager', 'user', 'viewer'], true)) {
         return ['success' => false, 'message' => 'Invalid role'];
     }
     
@@ -529,6 +529,7 @@ function resetUserPassword($data) {
                                     <label for="role" class="form-label">Role <span class="text-danger">*</span></label>
                                     <select class="form-select" name="role" required>
                                         <option value="user">User</option>
+                                        <option value="viewer">Viewer (read-only)</option>
                                         <option value="manager">Manager</option>
                                         <option value="admin">Admin</option>
                                     </select>
@@ -602,6 +603,7 @@ function resetUserPassword($data) {
                             <div class="col-md-6 mb-3">
                                 <label for="editRole" class="form-label">Role</label>
                                 <select class="form-select" id="editRole" name="role" required>
+                                    <option value="viewer">Viewer (read-only)</option>
                                     <option value="user">User</option>
                                     <option value="manager">Manager</option>
                                     <option value="admin">Admin</option>

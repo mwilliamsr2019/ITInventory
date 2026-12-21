@@ -52,9 +52,11 @@ $displayValue = static function ($value): string {
                         <a href="inventory.php" class="btn btn-sm btn-secondary me-2">
                             <i class="bi bi-arrow-left"></i> Back to Inventory
                         </a>
+                        <?php if ($_SESSION['role'] !== 'viewer'): ?>
                         <a href="edit_item.php?id=<?php echo (int)$item['id']; ?>" class="btn btn-sm btn-warning">
                             <i class="bi bi-pencil"></i> Edit Item
                         </a>
+                        <?php endif; ?>
                     </div>
                 </div>
 

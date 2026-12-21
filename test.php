@@ -71,6 +71,18 @@ test("Okta configuration class exists", class_exists('OktaConfig'));
 test("Okta config enabled check exists", method_exists('OktaConfig', 'isEnabled'));
 test("Okta config save method exists", method_exists('OktaConfig', 'save'));
 test("Okta OIDC client dependency is installed", class_exists('Jumbojett\\OpenIDConnectClient'));
+if (function_exists('ldap_explode_dn')) {
+    $normalizeDirectorySettings = new ReflectionMethod(DirectoryConfig::class, 'normalize');
+    $mapping = [
+        'admin_group_dn' => 'cn=divAdmins,ou=771,dc=example,dc=com',
+        'viewer_group_dn' => 'cn=771Users,ou=771,dc=example,dc=com'
+    ];
+    $normalized = $normalizeDirectorySettings->invoke(null, $mapping);
+    test("Directory group mappings are retained", $normalized['admin_group_dn'] === $mapping['admin_group_dn'] && $normalized['viewer_group_dn'] === $mapping['viewer_group_dn']);
+    testException("Partial directory group mapping is rejected", fn() => $normalizeDirectorySettings->invoke(null, ['admin_group_dn' => $mapping['admin_group_dn']]));
+    testException("Invalid directory group DN is rejected", fn() => $normalizeDirectorySettings->invoke(null, ['admin_group_dn' => 'invalid', 'viewer_group_dn' => $mapping['viewer_group_dn']]));
+    testException("Identical directory groups are rejected", fn() => $normalizeDirectorySettings->invoke(null, ['admin_group_dn' => $mapping['admin_group_dn'], 'viewer_group_dn' => strtoupper($mapping['admin_group_dn'])]));
+}
 echo "\n";
 
 // Test 3: Utility Functions

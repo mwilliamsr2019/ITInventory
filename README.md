@@ -36,7 +36,8 @@ A web-based IT asset inventory application built with PHP, MariaDB, and Bootstra
 - LDAP/Active Directory authentication configured by an administrator; supports LDAP, LDAPS, and StartTLS.
 - Optional [Okta OIDC single sign-on](okta_piv.md), with PIV authentication enforced by Okta policy.
 - Administrators can configure Okta OIDC from User Management; the client secret is encrypted in the database.
-- Admin, manager, and user roles; user management and directory settings are admin-only. User groups and LDAP group mapping are supported.
+- Admin, manager, user, and read-only viewer roles; user management and directory settings are admin-only.
+- Optional AD/LDAP administrator and viewer group mappings assign roles at sign-in.
 - Database-backed sessions with a configurable timeout.
 
 ### CSV Import and Export
@@ -358,6 +359,16 @@ The included Compose stack serves HTTP only and binds its application port to `1
 ## Usage Guide
 
 ### 🔑 First Login and Security Setup
+
+#### AD/LDAP group role mapping
+
+Under **User Management > Directory Settings**, configure the secure directory connection and enter both the **Administrator group DN** and **Viewer group DN**. For example, use `cn=divAdmins,ou=771,dc=example,dc=com` and `cn=771Users,ou=771,dc=example,dc=com`. Save the settings after testing the connection. Maintain a separate local administrator account for recovery.
+
+When both DNs are configured, only direct members of either group may sign in through the directory. Administrator membership takes precedence if both match; viewer membership permits reading and exporting inventory but not adding, editing, or importing it. The bind account must be able to search the user and read the `memberOf` attribute; generic LDAP servers need support for `memberOf`, such as the OpenLDAP memberOf overlay. Nested group membership is not included.
+
+Directory roles and the built-in **Administrators** and **Viewers** group affiliations are updated on successful sign-in, including for previously provisioned users. Other local group affiliations are preserved. Changes or removal from a group take effect at the next sign-in; existing sessions remain active until logout or expiry. Local and Okta accounts are unaffected. Leaving both DNs blank retains the previous unrestricted directory role behavior; entering only one is not allowed.
+
+Existing databases are upgraded automatically when the application database user has `ALTER` permission. Otherwise, apply `sql/migrations/2026-12-20-add-directory-group-roles.sql` with an appropriately privileged account before deploying. The connection test verifies the bind only, not group membership or mappings.
 
 #### Initial Access
 1. Provision an administrator using `php setup.php` from the server CLI.
