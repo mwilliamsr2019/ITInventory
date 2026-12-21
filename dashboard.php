@@ -163,19 +163,6 @@ $recentItems = $inventory->searchItems([], 1, 5);
                                     <canvas id="useCaseChart" width="400" height="200"></canvas>
                                 </div>
                             </div>
-
-                            <div class="col-lg-6">
-                                <div class="card shadow mb-4">
-                                    <div class="card-header py-3">
-                                        <h6 class="m-0 font-weight-bold text-primary">Items by Base Site</h6>
-                                    </div>
-                                    <div class="card-body">
-                                        <div class="chart-bar">
-                                            <canvas id="siteChart" width="400" height="200"></canvas>
-                                        </div>
-                                    </div>
-                                </div>
-                            </div>
                         </div>
                     </div>
                     
@@ -187,6 +174,19 @@ $recentItems = $inventory->searchItems([], 1, 5);
                             <div class="card-body">
                                 <div class="chart-bar">
                                     <canvas id="locationChart" width="400" height="200"></canvas>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="col-lg-6">
+                        <div class="card shadow mb-4">
+                            <div class="card-header py-3">
+                                <h6 class="m-0 font-weight-bold text-primary">Items by Base Site</h6>
+                            </div>
+                            <div class="card-body">
+                                <div class="chart-bar">
+                                    <canvas id="siteChart" width="400" height="200"></canvas>
                                 </div>
                             </div>
                         </div>
