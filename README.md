@@ -546,7 +546,7 @@ HP,ProBook 450,XYZ987654321,PROP-001235,2027-06-30,,Laptop,Boulder,Remote Office
 The bind password is stored encrypted in the database. Keep `LDAP_ENCRYPTION_KEY` backed up and private; losing it prevents decrypting the saved bind password. LDAP user logins use the configured username attribute and create an application user record on first successful login. Use a valid TLS certificate trusted by the application container.
 
 ### LDAP Group Mapping
-Directory group memberships are matched to local groups using the configured LDAP group distinguished name.
+When both Administrator and Viewer group DNs are configured, direct LDAP group membership determines the user's role and local group affiliations at sign-in. Users in neither group are denied access; Administrator takes precedence if both match.
 
 ## Security Considerations
 
