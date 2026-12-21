@@ -80,6 +80,7 @@ $displayValue = static function ($value): string {
                                 <h6 class="text-uppercase text-muted">Location and assignment</h6>
                                 <dl class="row mb-0">
                                     <dt class="col-sm-5">Base Site</dt><dd class="col-sm-7"><?php echo $displayValue($item['site']); ?></dd>
+                                    <dt class="col-sm-5">Division</dt><dd class="col-sm-7"><?php echo $displayValue($item['division']); ?></dd>
                                     <dt class="col-sm-5">Location</dt><dd class="col-sm-7"><?php echo $displayValue($item['location_name']); ?></dd>
                                     <dt class="col-sm-5">On Site</dt><dd class="col-sm-7"><?php echo !empty($item['on_site']) ? 'Yes' : 'No'; ?></dd>
                                     <dt class="col-sm-5">Assigned To</dt><dd class="col-sm-7"><?php echo $displayValue($item['assigned_to']); ?></dd>

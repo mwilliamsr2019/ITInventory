@@ -125,6 +125,20 @@ test("addItem method exists", method_exists('Inventory', 'addItem'));
 test("searchItems method exists", method_exists('Inventory', 'searchItems'));
 test("importFromCsv method exists", method_exists('Inventory', 'importFromCsv'));
 test("getItemsForCsv method exists", method_exists('Inventory', 'getItemsForCsv'));
+try {
+    $inventory = new Inventory();
+    foreach (['771', '775', '776', ''] as $division) {
+        $result = $inventory->addItem(['division' => $division]);
+        test("Division '$division' is accepted by validation", !isset($result['errors']['division']));
+    }
+    foreach (['999', ['771']] as $division) {
+        $result = $inventory->addItem(['division' => $division]);
+        test("Invalid division is rejected", isset($result['errors']['division']));
+    }
+} catch (Exception $e) {
+    test("Division validation", false);
+    echo "Error: " . $e->getMessage() . "\n";
+}
 echo "\n";
 
 // Test 6: Database Schema

@@ -24,9 +24,10 @@ A web-based IT asset inventory application built with PHP, MariaDB, and Bootstra
 ## Features
 
 ### Inventory Management
-- Track make, model, serial number, property number, warranty dates, Use Case, Base Site, and Location.
+- Track make, model, serial number, property number, warranty dates, Use Case, Base Site, Division, and Location.
 - Use Case values: Desktop, Laptop, Server, Network Equipment, Storage System, and Development.
 - Base Site values: Gathersburg, Boulder, and NCOE.
+- Optional Division values: 771, 775, and 776. Existing items remain unassigned until updated.
 - Track active, retired, excess, and repair statuses; assign items to users.
 - Add and edit inventory records; record changes in the audit log.
 
@@ -385,6 +386,7 @@ The included Compose stack serves HTTP only and binds its application port to `1
    - Base Site (Gathersburg, Boulder, or NCOE)
    - Location
 3. **Optional Information**:
+   - Division (771, 775, or 776)
    - Warranty End Date (YYYY-MM-DD format)
    - Excess Date (for disposal planning)
    - Purchase details (date, cost, vendor)
@@ -403,14 +405,15 @@ The included Compose stack serves HTTP only and binds its application port to `1
 4. Click **Save Changes**. The application validates required fields, unique serial and property numbers, and date formats before saving.
 
 Items entered before Base Site was added may show `-`; select the correct site when editing those records.
+Division is optional and appears as unassigned on the dashboard when not set. Existing databases are updated automatically when the application database user has `ALTER` permission; otherwise, an administrator must apply `sql/migrations/2026-12-20-add-division.sql` before deploying this version.
 
 #### Bulk Import Best Practices
 ```csv
 # Prepare your CSV with these exact headers:
-Make,Model,Serial Number,Property Number,Warranty End Date,Use Case,Base Site,Location,On Site,Description,Assigned To,Purchase Date,Purchase Cost,Vendor,Status
+Make,Model,Serial Number,Property Number,Warranty End Date,Use Case,Base Site,Division,Location,On Site,Description,Assigned To,Purchase Date,Purchase Cost,Vendor,Status
 
 # Example row:
-Dell,OptiPlex 7090,ABC123456789,PROP-001234,2027-12-31,Desktop,Gathersburg,Main Office,Yes,Standard desktop computer,John Doe,2023-01-15,899.99,Dell Technologies,active
+Dell,OptiPlex 7090,ABC123456789,PROP-001234,2027-12-31,Desktop,Gathersburg,771,Main Office,Yes,Standard desktop computer,John Doe,2023-01-15,899.99,Dell Technologies,active
 ```
 
 ### 📊 Importing CSV Data

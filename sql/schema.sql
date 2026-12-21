@@ -99,6 +99,7 @@ CREATE TABLE IF NOT EXISTS inventory_items (
     use_case ENUM('Desktop', 'Laptop', 'Server', 'Network Equipment', 'Storage System', 'Development') NOT NULL,
     location_id INT NOT NULL,
     site VARCHAR(50) NULL,
+    division VARCHAR(3) NULL,
     on_site BOOLEAN DEFAULT TRUE,
     description TEXT,
     assigned_to VARCHAR(100) NULL,

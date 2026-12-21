@@ -48,6 +48,7 @@ $sampleData = [
         'Excess Date' => '',
         'Use Case' => 'Desktop',
         'Base Site' => 'Gathersburg',
+        'Division' => '771',
         'Location' => 'Main Office',
         'On Site' => 'Yes',
         'Description' => 'Standard desktop computer',
@@ -154,6 +155,7 @@ $sampleCsv = arrayToCsv($sampleData);
                                     <li>First row must contain column headers</li>
                                     <li>Required fields: Make, Model, Serial Number, Property Number, Use Case, Base Site, Location</li>
                                     <li>Use Case must be one of: <?php echo implode(', ', $useCases); ?></li>
+                                    <li>Division is optional; when provided, use 771, 775, or 776</li>
                                     <li>Status must be one of: <?php echo implode(', ', $statuses); ?></li>
                                     <li>On Site should be "Yes" or "No"</li>
                                     <li>Dates should be in YYYY-MM-DD format</li>

@@ -52,6 +52,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             'use_case' => $postedString('use_case', $item['use_case']),
             'location_id' => $locationId === false ? 0 : $locationId,
             'site' => $postedString('site', $item['site'] ?? ''),
+            'division' => $_POST['division'] ?? ($item['division'] ?? ''),
             'on_site' => isset($_POST['on_site']),
             'description' => $postedString('description', $item['description'] ?? ''),
             'assigned_to' => $postedString('assigned_to', $item['assigned_to'] ?? ''),
@@ -76,6 +77,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 $useCases = $inventory->getUseCases();
 $statuses = $inventory->getStatuses();
 $sites = $inventory->getSites();
+$divisions = $inventory->getDivisions();
 ?>
 <!DOCTYPE html>
 <html lang="en">
@@ -181,6 +183,17 @@ $sites = $inventory->getSites();
                                             <?php foreach ($sites as $site): ?>
                                                 <option value="<?php echo sanitizeInput($site); ?>" <?php echo ($formData['site'] ?? '') === $site ? 'selected' : ''; ?>>
                                                     <?php echo sanitizeInput($site); ?>
+                                                </option>
+                                            <?php endforeach; ?>
+                                        </select>
+                                    </div>
+                                    <div class="mb-3">
+                                        <label for="division" class="form-label">Division</label>
+                                        <select class="form-select" id="division" name="division">
+                                            <option value="">Unassigned</option>
+                                            <?php foreach ($divisions as $division): ?>
+                                                <option value="<?php echo $division; ?>" <?php echo ($formData['division'] ?? '') === $division ? 'selected' : ''; ?>>
+                                                    <?php echo $division; ?>
                                                 </option>
                                             <?php endforeach; ?>
                                         </select>

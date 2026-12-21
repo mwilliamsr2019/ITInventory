@@ -36,6 +36,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             'use_case' => sanitizeInput($_POST['use_case'] ?? ''),
             'location_id' => (int)($_POST['location_id'] ?? 0),
             'site' => is_string($_POST['site'] ?? null) ? sanitizeInput($_POST['site']) : '',
+            'division' => $_POST['division'] ?? '',
             'on_site' => isset($_POST['on_site']),
             'description' => sanitizeInput($_POST['description'] ?? ''),
             'assigned_to' => sanitizeInput($_POST['assigned_to'] ?? ''),
@@ -61,6 +62,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 $useCases = $inventory->getUseCases();
 $statuses = $inventory->getStatuses();
 $sites = $inventory->getSites();
+$divisions = $inventory->getDivisions();
 ?>
 <!DOCTYPE html>
 <html lang="en">
@@ -192,6 +194,18 @@ $sites = $inventory->getSites();
                                         </select>
                                     </div>
                                     
+                                    <div class="mb-3">
+                                        <label for="division" class="form-label">Division</label>
+                                        <select class="form-select" id="division" name="division">
+                                            <option value="">Unassigned</option>
+                                            <?php foreach ($divisions as $division): ?>
+                                                <option value="<?php echo $division; ?>" <?php echo ($_POST['division'] ?? '') === $division ? 'selected' : ''; ?>>
+                                                    <?php echo $division; ?>
+                                                </option>
+                                            <?php endforeach; ?>
+                                        </select>
+                                    </div>
+
                                     <div class="mb-3">
                                         <div class="form-check">
                                             <input class="form-check-input" type="checkbox" id="on_site" name="on_site" 

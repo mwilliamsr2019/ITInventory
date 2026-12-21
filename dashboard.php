@@ -56,6 +56,17 @@ $itemsBySite = $db->prepare("
 $itemsBySite->execute();
 $itemsBySite = $itemsBySite->fetchAll();
 
+// Items by division
+$itemsByDivision = $db->prepare("
+    SELECT COALESCE(NULLIF(TRIM(division), ''), 'Unassigned') as division_name, COUNT(*) as count
+    FROM inventory_items
+    WHERE status = 'active'
+    GROUP BY division_name
+    ORDER BY count DESC
+");
+$itemsByDivision->execute();
+$itemsByDivision = $itemsByDivision->fetchAll();
+
 // Warranty expiring soon (next 30 days)
 $warrantyExpiring = $db->prepare("
     SELECT COUNT(*) as count 
@@ -191,6 +202,19 @@ $recentItems = $inventory->searchItems([], 1, 5);
                             </div>
                         </div>
                     </div>
+
+                    <div class="col-lg-6">
+                        <div class="card shadow mb-4">
+                            <div class="card-header py-3">
+                                <h6 class="m-0 font-weight-bold text-primary">Items by Division</h6>
+                            </div>
+                            <div class="card-body">
+                                <div class="chart-bar">
+                                    <canvas id="divisionChart" width="400" height="200"></canvas>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
                 </div>
                 
                 <!-- Recent Items -->
@@ -315,6 +339,34 @@ $recentItems = $inventory->searchItems([], 1, 5);
                     data: <?php echo json_encode(array_column($itemsBySite, 'count')); ?>,
                     backgroundColor: 'rgba(246, 194, 62, 0.8)',
                     borderColor: 'rgba(246, 194, 62, 1)',
+                    borderWidth: 1
+                }]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                scales: {
+                    y: {
+                        beginAtZero: true,
+                        ticks: {
+                            stepSize: 1
+                        }
+                    }
+                }
+            }
+        });
+
+        // Division Chart
+        const divisionCtx = document.getElementById('divisionChart').getContext('2d');
+        new Chart(divisionCtx, {
+            type: 'bar',
+            data: {
+                labels: <?php echo json_encode(array_column($itemsByDivision, 'division_name'), JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT); ?>,
+                datasets: [{
+                    label: 'Items',
+                    data: <?php echo json_encode(array_column($itemsByDivision, 'count')); ?>,
+                    backgroundColor: 'rgba(153, 102, 255, 0.8)',
+                    borderColor: 'rgba(153, 102, 255, 1)',
                     borderWidth: 1
                 }]
             },

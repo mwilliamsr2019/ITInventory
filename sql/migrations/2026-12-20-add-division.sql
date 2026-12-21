@@ -1,0 +1,1 @@
+ALTER TABLE inventory_items ADD COLUMN IF NOT EXISTS division VARCHAR(3) NULL AFTER site;

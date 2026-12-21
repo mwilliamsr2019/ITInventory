@@ -23,6 +23,7 @@ class Inventory {
     private Database $db;
 
     private static bool $siteColumnReady = false;
+    private static bool $divisionColumnReady = false;
     
     /**
      * Valid use cases
@@ -37,6 +38,7 @@ class Inventory {
     private const VALID_STATUSES = ['active', 'retired', 'excess', 'repair'];
 
     private const VALID_SITES = ['Gathersburg', 'Boulder', 'NCOE'];
+    private const VALID_DIVISIONS = ['771', '775', '776'];
     
     /**
      * Required fields for item creation
@@ -50,6 +52,27 @@ class Inventory {
     public function __construct() {
         $this->db = Database::getInstance();
         $this->ensureSiteColumn();
+        $this->ensureDivisionColumn();
+    }
+
+    private function ensureDivisionColumn(): void {
+        if (self::$divisionColumnReady) {
+            return;
+        }
+
+        if (!$this->db->fetchOne("SHOW COLUMNS FROM inventory_items LIKE 'division'")) {
+            try {
+                $this->db->getConnection()->exec(
+                    "ALTER TABLE inventory_items ADD COLUMN division VARCHAR(3) NULL AFTER site"
+                );
+            } catch (PDOException $e) {
+                if (!$this->db->fetchOne("SHOW COLUMNS FROM inventory_items LIKE 'division'")) {
+                    throw $e;
+                }
+            }
+        }
+
+        self::$divisionColumnReady = true;
     }
 
     private function ensureSiteColumn(): void {
@@ -158,6 +181,11 @@ class Inventory {
         if (isset($data['site']) && !in_array($data['site'], self::VALID_SITES, true)) {
             $errors['site'] = 'Invalid base site. Allowed: ' . implode(', ', self::VALID_SITES);
         }
+
+        if (isset($data['division']) && $data['division'] !== '' &&
+            !in_array($data['division'], self::VALID_DIVISIONS, true)) {
+            $errors['division'] = 'Invalid division. Allowed: ' . implode(', ', self::VALID_DIVISIONS);
+        }
         
         // Validate dates
         if (isset($data['warranty_end_date']) && !empty($data['warranty_end_date'])) {
@@ -217,9 +245,9 @@ class Inventory {
         $stmt = $this->db->prepare("
             INSERT INTO inventory_items (
                 make, model, serial_number, property_number, warranty_end_date, excess_date,
-                use_case, location_id, site, on_site, description, assigned_to, purchase_date,
+                use_case, location_id, site, division, on_site, description, assigned_to, purchase_date,
                 purchase_cost, vendor, status, created_by
-            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
         ");
         
         $stmt->execute([
@@ -232,6 +260,7 @@ class Inventory {
             $data['use_case'],
             $data['location_id'],
             $data['site'],
+            ($data['division'] ?? '') !== '' ? $data['division'] : null,
             isset($data['on_site']) ? (bool)$data['on_site'] : true,
             $data['description'] ?? null,
             $data['assigned_to'] ?? null,
@@ -261,6 +290,10 @@ class Inventory {
                     'success' => false,
                     'message' => 'Item not found'
                 ];
+            }
+
+            if (!array_key_exists('division', $data)) {
+                $data['division'] = $existingItem['division'];
             }
             
             // Validate input data
@@ -326,7 +359,7 @@ class Inventory {
             UPDATE inventory_items
             SET make = ?, model = ?, serial_number = ?, property_number = ?,
                 warranty_end_date = ?, excess_date = ?, use_case = ?,
-                location_id = ?, site = ?, on_site = ?, description = ?, assigned_to = ?,
+                location_id = ?, site = ?, division = ?, on_site = ?, description = ?, assigned_to = ?,
                 purchase_date = ?, purchase_cost = ?, vendor = ?, status = ?
             WHERE id = ?
         ");
@@ -341,6 +374,7 @@ class Inventory {
             $data['use_case'] ?? null,
             $data['location_id'] ?? null,
             $data['site'] ?? null,
+            ($data['division'] ?? '') !== '' ? $data['division'] : null,
             isset($data['on_site']) ? (bool)$data['on_site'] : true,
             $data['description'] ?? null,
             $data['assigned_to'] ?? null,
@@ -663,7 +697,7 @@ class Inventory {
         $stmt = $this->db->prepare("
             SELECT 
                 i.make, i.model, i.serial_number, i.property_number,
-                i.warranty_end_date, i.excess_date, i.use_case, i.site AS `Base Site`,
+                i.warranty_end_date, i.excess_date, i.use_case, i.site AS `Base Site`, i.division AS `Division`,
                 l.name as location, i.on_site, i.description,
                 i.assigned_to, i.purchase_date, i.purchase_cost,
                 i.vendor, i.status, i.created_at
@@ -708,6 +742,7 @@ class Inventory {
                 'excess_date' => $row['Excess Date'] ?? $row['excess_date'] ?? '',
                 'use_case' => $row['Use Case'] ?? $row['use_case'] ?? '',
                 'site' => $row['Base Site'] ?? $row['site'] ?? '',
+                'division' => $row['Division'] ?? $row['division'] ?? '',
                 'location_id' => $this->getLocationIdByName($row['Location'] ?? $row['location'] ?? ''),
                 'on_site' => strtolower($row['On Site'] ?? $row['on_site'] ?? 'yes') === 'yes',
                 'description' => $row['Description'] ?? $row['description'] ?? '',
@@ -776,6 +811,10 @@ class Inventory {
 
     public function getSites(): array {
         return self::VALID_SITES;
+    }
+
+    public function getDivisions(): array {
+        return self::VALID_DIVISIONS;
     }
 }
 ?>
