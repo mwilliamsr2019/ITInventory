@@ -45,6 +45,17 @@ $itemsByLocation = $db->prepare("
 $itemsByLocation->execute();
 $itemsByLocation = $itemsByLocation->fetchAll();
 
+// Items by base site
+$itemsBySite = $db->prepare("
+    SELECT COALESCE(NULLIF(TRIM(site), ''), 'Unassigned') as base_site, COUNT(*) as count
+    FROM inventory_items
+    WHERE status = 'active'
+    GROUP BY base_site
+    ORDER BY count DESC
+");
+$itemsBySite->execute();
+$itemsBySite = $itemsBySite->fetchAll();
+
 // Warranty expiring soon (next 30 days)
 $warrantyExpiring = $db->prepare("
     SELECT COUNT(*) as count 
@@ -150,6 +161,19 @@ $recentItems = $inventory->searchItems([], 1, 5);
                             <div class="card-body">
                                 <div class="chart-bar">
                                     <canvas id="useCaseChart" width="400" height="200"></canvas>
+                                </div>
+                            </div>
+
+                            <div class="col-lg-6">
+                                <div class="card shadow mb-4">
+                                    <div class="card-header py-3">
+                                        <h6 class="m-0 font-weight-bold text-primary">Items by Base Site</h6>
+                                    </div>
+                                    <div class="card-body">
+                                        <div class="chart-bar">
+                                            <canvas id="siteChart" width="400" height="200"></canvas>
+                                        </div>
+                                    </div>
                                 </div>
                             </div>
                         </div>
@@ -263,6 +287,34 @@ $recentItems = $inventory->searchItems([], 1, 5);
                     data: <?php echo json_encode(array_column($itemsByLocation, 'count')); ?>,
                     backgroundColor: 'rgba(28, 200, 138, 0.8)',
                     borderColor: 'rgba(28, 200, 138, 1)',
+                    borderWidth: 1
+                }]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                scales: {
+                    y: {
+                        beginAtZero: true,
+                        ticks: {
+                            stepSize: 1
+                        }
+                    }
+                }
+            }
+        });
+
+        // Base Site Chart
+        const siteCtx = document.getElementById('siteChart').getContext('2d');
+        new Chart(siteCtx, {
+            type: 'bar',
+            data: {
+                labels: <?php echo json_encode(array_column($itemsBySite, 'base_site'), JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT); ?>,
+                datasets: [{
+                    label: 'Items',
+                    data: <?php echo json_encode(array_column($itemsBySite, 'count')); ?>,
+                    backgroundColor: 'rgba(246, 194, 62, 0.8)',
+                    borderColor: 'rgba(246, 194, 62, 1)',
                     borderWidth: 1
                 }]
             },
