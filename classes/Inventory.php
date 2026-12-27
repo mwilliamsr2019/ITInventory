@@ -133,7 +133,9 @@ class Inventory {
                 $itemId = $this->insertItem($data);
                 
                 // Log audit trail
-                logAudit('inventory_items', $itemId, 'insert', null, $data);
+                if (!logAudit('inventory_items', $itemId, 'insert', null, $data)) {
+                    throw new RuntimeException('Unable to write inventory audit record.');
+                }
                 
                 return [
                     'success' => true,
@@ -363,7 +365,9 @@ class Inventory {
                 $this->updateItemInDatabase($id, $data);
                 
                 // Log audit
-                logAudit('inventory_items', $id, 'update', $existingItem, $data);
+                if (!logAudit('inventory_items', $id, 'update', $existingItem, $data)) {
+                    throw new RuntimeException('Unable to write inventory audit record.');
+                }
                 
                 return [
                     'success' => true,
@@ -455,7 +459,9 @@ class Inventory {
                 $stmt->execute([$id]);
                 
                 // Log audit
-                logAudit('inventory_items', $id, 'delete', $existingItem, null);
+                if (!logAudit('inventory_items', $id, 'delete', $existingItem, null)) {
+                    throw new RuntimeException('Unable to write inventory audit record.');
+                }
                 
                 return [
                     'success' => true,

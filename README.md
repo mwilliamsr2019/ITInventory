@@ -634,6 +634,22 @@ When both Administrator and Viewer group DNs are configured, direct LDAP group m
 
 ## Security Considerations
 
+### Authentication audit upgrade
+
+For an existing database, back it up and apply
+`sql/migrations/2026-12-27-authentication-audit.sql` before deploying this
+version. The migration creates `authentication_audit_log` and removes
+`password_hash` fields from existing user audit values. Protect and handle
+older backups separately under your retention policy; the migration cannot
+modify them. New installations include the table in the schema.
+
+Successful and unsuccessful sign-ins, sign-outs, and local password changes
+are recorded in `authentication_audit_log`. Successful sign-in and password
+changes require an audit write; inventory and administrator user changes are
+rolled back if their audit write fails. Sign-out remains available and audit
+write failures are reported to the application error log. Monitor both audit
+tables and the application error log.
+
 ### 🛡️ Production Security Checklist
 
 #### Network Security

@@ -140,11 +140,13 @@ function createUser($data) {
     // Generate random password for local users
     $passwordHash = '';
     if ($authType === 'local') {
-        $password = bin2hex(random_bytes(8)); // 16 character random password
+        $password = bin2hex(random_bytes(12)) . 'Aa!1';
         $passwordHash = password_hash($password, PASSWORD_DEFAULT);
     }
     
+    $pdo = $db->getConnection();
     try {
+        $pdo->beginTransaction();
         // Insert user
         $stmt = $db->prepare("
             INSERT INTO users (username, password_hash, email, first_name, last_name, role, auth_type, is_active) 
@@ -163,7 +165,7 @@ function createUser($data) {
         }
         
         // Log audit
-        logAudit('users', $userId, 'insert', null, [
+        if (!logAudit('users', $userId, 'insert', null, [
             'username' => $username,
             'email' => $email,
             'first_name' => $firstName,
@@ -171,7 +173,11 @@ function createUser($data) {
             'role' => $role,
             'auth_type' => $authType,
             'is_active' => $isActive
-        ]);
+        ])) {
+            throw new RuntimeException('Unable to write user audit record.');
+        }
+
+        $pdo->commit();
         
         $message = "User created successfully";
         if ($authType === 'local') {
@@ -180,7 +186,10 @@ function createUser($data) {
         
         return ['success' => true, 'message' => $message];
         
-    } catch (PDOException $e) {
+    } catch (Throwable $e) {
+        if ($pdo->inTransaction()) {
+            $pdo->rollBack();
+        }
         error_log("Error creating user: " . $e->getMessage());
         return ['success' => false, 'message' => 'Failed to create user'];
     }
@@ -234,7 +243,9 @@ function updateUser($data) {
         return ['success' => false, 'message' => 'Email already exists'];
     }
     
+    $pdo = $db->getConnection();
     try {
+        $pdo->beginTransaction();
         // Update user
         $stmt = $db->prepare("
             UPDATE users 
@@ -242,6 +253,11 @@ function updateUser($data) {
             WHERE id = ?
         ");
         $stmt->execute([$email, $firstName, $lastName, $role, $isActive, $userId]);
+
+        if (!$isActive) {
+            $stmt = $db->prepare("DELETE FROM user_sessions WHERE user_id = ?");
+            $stmt->execute([$userId]);
+        }
         
         // Update groups
         $stmt = $db->prepare("DELETE FROM user_groups WHERE user_id = ?");
@@ -263,11 +279,17 @@ function updateUser($data) {
             'is_active' => $isActive
         ];
         
-        logAudit('users', $userId, 'update', $existingUser, $newData);
-        
+        if (!logAudit('users', $userId, 'update', $existingUser, $newData)) {
+            throw new RuntimeException('Unable to write user audit record.');
+        }
+
+        $pdo->commit();
         return ['success' => true, 'message' => 'User updated successfully'];
         
-    } catch (PDOException $e) {
+    } catch (Throwable $e) {
+        if ($pdo->inTransaction()) {
+            $pdo->rollBack();
+        }
         error_log("Error updating user: " . $e->getMessage());
         return ['success' => false, 'message' => 'Failed to update user'];
     }
@@ -296,17 +318,25 @@ function deleteUser($data) {
         return ['success' => false, 'message' => 'User not found'];
     }
     
+    $pdo = $db->getConnection();
     try {
+        $pdo->beginTransaction();
         // Delete user (cascade will handle related records)
         $stmt = $db->prepare("DELETE FROM users WHERE id = ?");
         $stmt->execute([$userId]);
         
         // Log audit
-        logAudit('users', $userId, 'delete', $user, null);
-        
+        if (!logAudit('users', $userId, 'delete', $user, null)) {
+            throw new RuntimeException('Unable to write user audit record.');
+        }
+
+        $pdo->commit();
         return ['success' => true, 'message' => 'User deleted successfully'];
         
-    } catch (PDOException $e) {
+    } catch (Throwable $e) {
+        if ($pdo->inTransaction()) {
+            $pdo->rollBack();
+        }
         error_log("Error deleting user: " . $e->getMessage());
         return ['success' => false, 'message' => 'Failed to delete user'];
     }
@@ -331,20 +361,28 @@ function resetUserPassword($data) {
     }
     
     // Generate new password
-    $newPassword = bin2hex(random_bytes(8)); // 16 character random password
+    $newPassword = bin2hex(random_bytes(12)) . 'Aa!1';
     $passwordHash = password_hash($newPassword, PASSWORD_DEFAULT);
     
+    $pdo = $db->getConnection();
     try {
+        $pdo->beginTransaction();
         // Update password
         $stmt = $db->prepare("UPDATE users SET password_hash = ? WHERE id = ?");
         $stmt->execute([$passwordHash, $userId]);
         
         // Log audit
-        logAudit('users', $userId, 'password_reset', ['username' => $user['username']], null);
-        
+        if (!logAudit('users', $userId, 'password_reset', ['username' => $user['username']], null)) {
+            throw new RuntimeException('Unable to write user audit record.');
+        }
+
+        $pdo->commit();
         return ['success' => true, 'message' => "Password reset successfully. New password: $newPassword"];
         
-    } catch (PDOException $e) {
+    } catch (Throwable $e) {
+        if ($pdo->inTransaction()) {
+            $pdo->rollBack();
+        }
         error_log("Error resetting password: " . $e->getMessage());
         return ['success' => false, 'message' => 'Failed to reset password'];
     }

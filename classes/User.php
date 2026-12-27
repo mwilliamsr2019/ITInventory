@@ -21,6 +21,7 @@ class User {
     public function authenticate($username, $password) {
         // Check for lockout
         if ($this->isLockedOut($username)) {
+            logAuthenticationAudit('login', 'failure', $username);
             return ['success' => false, 'message' => 'Account temporarily locked due to failed login attempts'];
         }
         
@@ -28,12 +29,17 @@ class User {
         $authMethod = '';
         
         // Try local authentication first
-        if ($this->authenticateLocal($username, $password)) {
+        try {
+            $localAuthenticated = $this->authenticateLocal($username, $password);
+        } catch (Throwable $e) {
+            error_log('Local authentication unavailable: ' . $e->getMessage());
+            return ['success' => false, 'message' => 'Sign-in is temporarily unavailable. Contact an administrator.'];
+        }
+
+        if ($localAuthenticated) {
             $authenticated = true;
             $authMethod = 'local';
-        }
-        // Try directory authentication if local auth failed
-        else {
+        } else {
             try {
                 $directoryConfig = DirectoryConfig::get();
                 if ($directoryConfig['enabled'] && $this->authenticateLDAP($username, $password, $directoryConfig)) {
@@ -42,6 +48,7 @@ class User {
                 }
             } catch (Throwable $e) {
                 error_log('Directory authentication configuration error: ' . $e->getMessage());
+                logAuthenticationAudit('login', 'failure', $username);
                 return ['success' => false, 'message' => 'Directory authentication is unavailable. Contact an administrator.'];
             }
         }
@@ -57,6 +64,7 @@ class User {
         
         // Increment failed attempts
         $this->incrementFailedAttempts($username);
+        logAuthenticationAudit('login', 'failure', $username);
         return ['success' => false, 'message' => 'Invalid username or password'];
     }
 
@@ -339,22 +347,26 @@ class User {
     
     private function createSession($userId) {
         session_regenerate_id(true);
-        $_SESSION['user_id'] = $userId;
-        $_SESSION['username'] = $this->username;
-        $_SESSION['role'] = $this->role;
-        $_SESSION['login_time'] = time();
-        
-        // Store session in database
         $sessionId = session_id();
         $ipAddress = $_SERVER['REMOTE_ADDR'] ?? '0.0.0.0';
         $userAgent = $_SERVER['HTTP_USER_AGENT'] ?? '';
         $expiresAt = date('Y-m-d H:i:s', time() + SESSION_TIMEOUT);
         
-        $stmt = $this->db->prepare("
-            INSERT INTO user_sessions (id, user_id, ip_address, user_agent, expires_at) 
-            VALUES (?, ?, ?, ?, ?)
-        ");
-        $stmt->execute([$sessionId, $userId, $ipAddress, $userAgent, $expiresAt]);
+        $this->db->transaction(function () use ($sessionId, $userId, $ipAddress, $userAgent, $expiresAt) {
+            $stmt = $this->db->prepare("
+                INSERT INTO user_sessions (id, user_id, ip_address, user_agent, expires_at)
+                VALUES (?, ?, ?, ?, ?)
+            ");
+            $stmt->execute([$sessionId, $userId, $ipAddress, $userAgent, $expiresAt]);
+            if (!logAuthenticationAudit('login', 'success', $this->username, (int)$userId, $this->authType)) {
+                throw new RuntimeException('Unable to write authentication audit record.');
+            }
+        });
+
+        $_SESSION['user_id'] = $userId;
+        $_SESSION['username'] = $this->username;
+        $_SESSION['role'] = $this->role;
+        $_SESSION['login_time'] = time();
     }
     
     public static function isLoggedIn() {
@@ -368,33 +380,43 @@ class User {
             return false;
         }
         
-        // Update session activity
-        $_SESSION['login_time'] = time();
-        
-        // Check if session exists in database
+        // Check the session and current account status together
         $db = Database::getInstance();
         $stmt = $db->prepare("
-            SELECT * FROM user_sessions 
-            WHERE id = ? AND user_id = ? AND expires_at > NOW()
+            SELECT u.role
+            FROM user_sessions s
+            INNER JOIN users u ON u.id = s.user_id
+            WHERE s.id = ? AND s.user_id = ? AND s.expires_at > NOW()
+              AND u.is_active = 1
         ");
         $stmt->execute([session_id(), $_SESSION['user_id']]);
-        
-        if (!$stmt->fetch()) {
+        $account = $stmt->fetch();
+
+        if (!$account) {
             self::logout();
             return false;
         }
-        
+
+        $_SESSION['role'] = $account['role'];
+        $_SESSION['login_time'] = time();
         return true;
     }
     
     public static function logout() {
         if (isset($_SESSION['user_id'])) {
-            $db = Database::getInstance();
-            $stmt = $db->prepare("DELETE FROM user_sessions WHERE id = ?");
-            $stmt->execute([session_id()]);
+            try {
+                logAuthenticationAudit('logout', 'success', (string)($_SESSION['username'] ?? ''), (int)$_SESSION['user_id']);
+                $db = Database::getInstance();
+                $stmt = $db->prepare("DELETE FROM user_sessions WHERE id = ?");
+                $stmt->execute([session_id()]);
+            } catch (Throwable $e) {
+                error_log('Session logout failed: ' . $e->getMessage());
+            }
         }
         
-        session_destroy();
+        if (session_status() === PHP_SESSION_ACTIVE) {
+            session_destroy();
+        }
         $_SESSION = array();
     }
     
@@ -420,7 +442,7 @@ class User {
     
     public function changePassword($userId, $oldPassword, $newPassword) {
         // Verify old password
-        $stmt = $this->db->prepare("SELECT password_hash FROM users WHERE id = ? AND auth_type = 'local'");
+        $stmt = $this->db->prepare("SELECT username, password_hash FROM users WHERE id = ? AND auth_type = 'local'");
         $stmt->execute([$userId]);
         $user = $stmt->fetch();
         
@@ -429,15 +451,25 @@ class User {
         }
         
         // Validate new password
-        if (strlen($newPassword) < PASSWORD_MIN_LENGTH) {
-            return ['success' => false, 'message' => 'Password must be at least ' . PASSWORD_MIN_LENGTH . ' characters'];
+        $validation = validatePassword($newPassword, ['min_length' => PASSWORD_MIN_LENGTH]);
+        if (!$validation['valid']) {
+            return ['success' => false, 'message' => implode('; ', $validation['errors'])];
         }
         
-        // Update password
-        $newHash = password_hash($newPassword, PASSWORD_DEFAULT);
-        $stmt = $this->db->prepare("UPDATE users SET password_hash = ? WHERE id = ?");
-        $stmt->execute([$newHash, $userId]);
-        
+        try {
+            $newHash = password_hash($newPassword, PASSWORD_DEFAULT);
+            $this->db->transaction(function () use ($userId, $newHash, $user) {
+                $stmt = $this->db->prepare("UPDATE users SET password_hash = ? WHERE id = ?");
+                $stmt->execute([$newHash, $userId]);
+                if (!logAuthenticationAudit('password_change', 'success', $user['username'], (int)$userId, 'local')) {
+                    throw new RuntimeException('Unable to write password audit record.');
+                }
+            });
+        } catch (Throwable $e) {
+            error_log('Password change failed: ' . $e->getMessage());
+            return ['success' => false, 'message' => 'Failed to change password'];
+        }
+
         return ['success' => true, 'message' => 'Password changed successfully'];
     }
     

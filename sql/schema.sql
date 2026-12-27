@@ -153,6 +153,20 @@ CREATE TABLE IF NOT EXISTS audit_log (
     INDEX idx_audit_timestamp (timestamp)
 );
 
+CREATE TABLE IF NOT EXISTS authentication_audit_log (
+    id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+    action ENUM('login', 'logout', 'password_change') NOT NULL,
+    outcome ENUM('success', 'failure') NOT NULL,
+    identifier VARCHAR(255) NOT NULL,
+    user_id INT NULL,
+    auth_type VARCHAR(32) NULL,
+    ip_address VARCHAR(45) NOT NULL,
+    user_agent TEXT NOT NULL,
+    timestamp TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    INDEX idx_auth_audit_user (user_id),
+    INDEX idx_auth_audit_timestamp (timestamp)
+);
+
 -- Session management table
 CREATE TABLE IF NOT EXISTS user_sessions (
     id VARCHAR(128) PRIMARY KEY,

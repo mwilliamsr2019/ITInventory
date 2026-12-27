@@ -7,6 +7,12 @@
 **Assessment result:** Compliance has **not** been established. The findings below
 include confirmed gaps that require remediation and further assessment.
 
+**Subsequent remediation:** Source changes address findings 1, 2, 3, and 5
+for the reviewed paths. Existing deployments require the authentication-audit
+migration described in the README and must be retested after deployment.
+Findings 4, 6, and 7 remain open. Audit coverage of other configuration changes,
+log protection, retention, and monitoring still require assessment.
+
 ## Scope and limitations
 
 This is a repository-focused security review of the PHP application, Python

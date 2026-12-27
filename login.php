@@ -36,6 +36,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $password = $_POST['password'] ?? '';
         
         if (empty($username) || empty($password)) {
+            logAuthenticationAudit('login', 'failure', $username);
             $error = 'Username and password are required';
         } else {
             $user = new User();

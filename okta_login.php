@@ -15,6 +15,7 @@ try {
     OktaOIDC::createClient()->authenticate();
 } catch (Throwable $e) {
     error_log('Okta sign-in initiation failed: ' . $e->getMessage());
+    logAuthenticationAudit('login', 'failure', '', null, 'okta');
     $_SESSION['auth_error'] = 'Unable to start Okta sign-in. Contact an administrator.';
     redirect('login.php');
 }

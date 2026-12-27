@@ -61,8 +61,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     $error = 'All password fields are required';
                 } elseif ($newPassword !== $confirmPassword) {
                     $error = 'New passwords do not match';
-                } elseif (strlen($newPassword) < PASSWORD_MIN_LENGTH) {
-                    $error = 'New password must be at least ' . PASSWORD_MIN_LENGTH . ' characters';
                 } else {
                     $result = $user->changePassword($_SESSION['user_id'], $oldPassword, $newPassword);
                     if ($result['success']) {
@@ -207,7 +205,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                                         <div class="mb-3">
                                             <label for="new_password" class="form-label">New Password</label>
                                             <input type="password" class="form-control" id="new_password" name="new_password" required>
-                                            <div class="form-text">Password must be at least <?php echo PASSWORD_MIN_LENGTH; ?> characters long.</div>
+                                            <div class="form-text">Use <?php echo PASSWORD_MIN_LENGTH; ?>-128 characters, including uppercase and lowercase letters, a number, and a special character.</div>
                                         </div>
                                         
                                         <div class="mb-3">

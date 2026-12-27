@@ -51,6 +51,7 @@ try {
     redirect('dashboard.php');
 } catch (Throwable $e) {
     error_log('Okta callback failed: ' . $e->getMessage());
+    logAuthenticationAudit('login', 'failure', '', null, 'okta');
     unset($_SESSION['openid_connect_nonce'], $_SESSION['openid_connect_state']);
     $_SESSION['auth_error'] = 'Okta sign-in failed or this account is not authorized. Contact an administrator.';
     redirect('login.php');

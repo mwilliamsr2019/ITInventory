@@ -256,6 +256,15 @@ function isAjaxRequest(): bool {
 function logAudit(string $tableName, $recordId, string $action, ?array $oldValues = null, ?array $newValues = null, ?int $userId = null): bool {
     try {
         $db = Database::getInstance();
+
+        if ($tableName === 'users') {
+            $allowed = array_flip([
+                'id', 'username', 'email', 'first_name', 'last_name', 'role',
+                'auth_type', 'is_active', 'last_login', 'created_at', 'updated_at'
+            ]);
+            $oldValues = $oldValues === null ? null : array_intersect_key($oldValues, $allowed);
+            $newValues = $newValues === null ? null : array_intersect_key($newValues, $allowed);
+        }
         
         // Auto-detect user ID if not provided
         if ($userId === null) {
@@ -269,8 +278,8 @@ function logAudit(string $tableName, $recordId, string $action, ?array $oldValue
         $requestUri = $_SERVER['REQUEST_URI'] ?? '';
         
         // Sanitize and encode values
-        $oldValuesJson = $oldValues !== null ? json_encode($oldValues, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES) : null;
-        $newValuesJson = $newValues !== null ? json_encode($newValues, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES) : null;
+        $oldValuesJson = $oldValues !== null ? json_encode($oldValues, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR) : null;
+        $newValuesJson = $newValues !== null ? json_encode($newValues, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR) : null;
         
         // Validate action
         $validActions = ['insert', 'update', 'delete', 'login', 'logout', 'import', 'export', 'password_reset'];
@@ -300,6 +309,24 @@ function logAudit(string $tableName, $recordId, string $action, ?array $oldValue
         
     } catch (Exception $e) {
         error_log("Audit logging failed: " . $e->getMessage());
+        return false;
+    }
+}
+
+function logAuthenticationAudit(string $action, string $outcome, string $identifier, ?int $userId = null, ?string $authType = null): bool {
+    try {
+        $identifier = preg_replace('/^(.{0,255}).*$/us', '$1', $identifier) ?? '';
+        $stmt = Database::getInstance()->prepare("
+            INSERT INTO authentication_audit_log
+                (action, outcome, identifier, user_id, auth_type, ip_address, user_agent)
+            VALUES (?, ?, ?, ?, ?, ?, ?)
+        ");
+        return $stmt->execute([
+            $action, $outcome, $identifier, $userId, $authType,
+            $_SERVER['REMOTE_ADDR'] ?? '0.0.0.0', $_SERVER['HTTP_USER_AGENT'] ?? ''
+        ]);
+    } catch (Throwable $e) {
+        error_log('Authentication audit logging failed: ' . $e->getMessage());
         return false;
     }
 }

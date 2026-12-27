@@ -4,6 +4,11 @@ Reviewed revision `39644d0` on 2026-12-27. See the
 [security audit](SECURITY-AUDIT.md) for evidence, recommendations, testing,
 NIST mappings, and assessment limitations. Compliance has not been established.
 
+Subsequent source changes address findings 1, 2, 3, and 5 for the reviewed
+paths; deploying them to an existing database requires the migration documented
+in the README. Findings 4, 6, and 7 remain open. Other audit coverage and
+operational controls require further assessment.
+
 | # | Severity | Evidence | Finding | Confidence |
 |---|---|---|---|---|
 | 1 | High | `classes/User.php:341-344,360-386,408-418`; `users.php:9,235-243` | Existing sessions retain cached privileges after account deactivation or demotion. Recheck account status and current roles or revoke affected sessions. | 10/10 |
