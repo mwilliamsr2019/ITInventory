@@ -13,6 +13,7 @@ A web-based IT asset inventory application built with PHP, MariaDB, and Bootstra
 - [Installation Guide](#installation-guide)
 - [Usage Guide](#usage-guide)
 - [CSV Format](#csv-format)
+- [Login Branding and Locations](#login-branding-and-locations)
 - [LDAP and Directory Authentication](#ldap-and-directory-authentication)
 - [Okta and PIV Authentication](okta_piv.md)
 - [Security](#security-considerations)
@@ -38,6 +39,7 @@ A web-based IT asset inventory application built with PHP, MariaDB, and Bootstra
 - Administrators can configure Okta OIDC from User Management; the client secret is encrypted in the database.
 - Admin, manager, user, and read-only viewer roles; user management and directory settings are admin-only.
 - Optional AD/LDAP administrator and viewer group mappings assign roles at sign-in.
+- **New:** Administrators can add a login banner and optional branding image. See [Login Branding and Locations](#login-branding-and-locations).
 - Database-backed sessions with a configurable timeout.
 
 ### CSV Import and Export
