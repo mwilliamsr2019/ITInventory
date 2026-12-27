@@ -62,6 +62,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             'vendor' => $postedString('vendor', $item['vendor'] ?? ''),
             'status' => $postedString('status', $item['status'])
         ];
+        if (array_key_exists('location_name', $_POST)) {
+            $data['location_name'] = $_POST['location_name'];
+        }
         $formData = array_merge($item, $data);
 
         $result = $inventory->updateItem($id, $data);
@@ -173,14 +176,14 @@ $divisions = $inventory->getDivisions();
                                     <h5 class="card-title mb-3">Additional Information</h5>
                                     <div class="mb-3">
                                         <label for="location_id" class="form-label">Location <span class="text-danger">*</span></label>
-                                        <select class="form-select" id="location_id" name="location_id" required>
-                                            <option value="">Select Location</option>
+                                        <input class="form-control" id="location_id" name="location_name" list="location-options"
+                                               maxlength="100" required placeholder="Select or enter a location"
+                                               value="<?php echo sanitizeInput(is_string($formData['location_name'] ?? null) ? $formData['location_name'] : ''); ?>">
+                                        <datalist id="location-options">
                                             <?php foreach ($locations as $location): ?>
-                                                <option value="<?php echo (int)$location['id']; ?>" <?php echo (int)$formData['location_id'] === (int)$location['id'] ? 'selected' : ''; ?>>
-                                                    <?php echo sanitizeInput($location['name']); ?>
-                                                </option>
+                                                <option value="<?php echo sanitizeInput($location['name']); ?>">
                                             <?php endforeach; ?>
-                                        </select>
+                                        </datalist>
                                     </div>
                                     <div class="mb-3">
                                         <label for="site" class="form-label">Base Site <span class="text-danger">*</span></label>

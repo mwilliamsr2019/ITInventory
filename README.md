@@ -604,6 +604,14 @@ If firmware returns a blank value or a placeholder such as `Default string`, the
 
 The API accepts a JSON object containing `manufacturer`, `type`, `serial_number`, `asset_tag`, `model`, `use_case`, `location`, and `site`, plus optional `product_name`, authenticated with `Authorization: Bearer <token>`. A usable `product_name` replaces `model` on creation and updates; the agent sends its chosen model as `product_name` when the collector reports a usable product name. Without it, existing models are preserved for compatibility with older agents. The API creates a missing location and a new inventory item, or updates a matching item's manufacturer, chassis type, and missing identifiers. For Dell manufacturers (`Dell`, `Dell Inc`, `Dell Inc.`, or `Dell Technologies`, case-insensitive), a usable ingested asset tag also replaces the property number on creation and updates. If the tag is missing or the manufacturer is not Dell, the property number is preserved. Existing use case, location, site, and other manually maintained fields are preserved. An identifier already belonging to another item, conflicting identifiers, an inactive location, or a deleted matching item results in HTTP 409; no automatic merge or restoration occurs. Successful creation returns HTTP 201 and `{\"id\": ..., \"result\": \"created\"}`; updates return HTTP 200 and `\"updated\"`. Validation errors return HTTP 422. All successful writes are audited under the configured user.
 
+## Login branding and locations
+
+Administrators can set optional login banner text and upload or remove a branding image under **Administration > Login Branding**. Images must be PNG, JPEG, GIF, or WebP, at most 1 MB, 4096 pixels per side, and 10 megapixels. Text is displayed as plain text above the sign-in form.
+
+On inventory add and edit forms, select an existing location or type a new one. Names are trimmed and matched case-insensitively; an existing name is reused instead of creating a duplicate. Locations are saved when the inventory item is saved.
+
+For existing installations, back up the database and apply `sql/migrations/2026-12-27-login-branding-locations.sql` before deploying these changes. The migration renames `Remote Office 1` to `Remote Office`, preserving inventory assignments, and removes `Remote Office 2` if unused; if assigned, it is made inactive to preserve those assignments. If the migration reports duplicate location names under case-insensitive comparison, resolve the duplicates and their inventory references before retrying. New installations include the schema and updated default locations.
+
 ## LDAP and Directory Authentication
 
 ### Configure Active Directory or LDAP

@@ -14,6 +14,7 @@ declare(strict_types=1);
 
 require_once __DIR__ . '/../includes/db_connect.php';
 require_once __DIR__ . '/../includes/functions.php';
+require_once __DIR__ . '/Location.php';
 
 class Inventory {
     /**
@@ -124,6 +125,10 @@ class Inventory {
                     throw new RuntimeException('Property number already exists');
                 }
                 
+                if (array_key_exists('location_name', $data)) {
+                    $data['location_id'] = Location::resolve($data['location_name']);
+                }
+
                 // Insert item
                 $itemId = $this->insertItem($data);
                 
@@ -137,6 +142,8 @@ class Inventory {
                 ];
             });
             
+        } catch (InvalidArgumentException $e) {
+            return ['success' => false, 'message' => $e->getMessage()];
         } catch (RuntimeException $e) {
             return [
                 'success' => false,
@@ -163,6 +170,14 @@ class Inventory {
         
         // Validate required fields
         foreach (self::REQUIRED_FIELDS as $field) {
+            if ($field === 'location_id' && array_key_exists('location_name', $data)) {
+                try {
+                    Location::normalize($data['location_name']);
+                } catch (InvalidArgumentException $e) {
+                    $errors['location_id'] = $e->getMessage();
+                }
+                continue;
+            }
             if (empty($data[$field])) {
                 $errors[$field] = "Field '$field' is required";
             }
@@ -342,6 +357,9 @@ class Inventory {
             
             // Update within transaction
             return $this->db->transaction(function() use ($id, $data, $existingItem) {
+                if (array_key_exists('location_name', $data)) {
+                    $data['location_id'] = Location::resolve($data['location_name'], (int)$existingItem['location_id']);
+                }
                 $this->updateItemInDatabase($id, $data);
                 
                 // Log audit
@@ -353,6 +371,8 @@ class Inventory {
                 ];
             });
             
+        } catch (InvalidArgumentException $e) {
+            return ['success' => false, 'message' => $e->getMessage()];
         } catch (Exception $e) {
             error_log("Error updating inventory item: " . $e->getMessage());
             return [
@@ -753,6 +773,12 @@ class Inventory {
         $errors = [];
         
         foreach ($csvData as $index => $row) {
+            try {
+                $locationId = $this->getLocationIdByName($row['Location'] ?? $row['location'] ?? '');
+            } catch (InvalidArgumentException $e) {
+                $errors[] = "Row " . ($index + 2) . ": " . $e->getMessage();
+                continue;
+            }
             // Map CSV columns to database fields
             $itemData = [
                 'make' => $row['Make'] ?? $row['make'] ?? '',
@@ -765,7 +791,7 @@ class Inventory {
                 'use_case' => $row['Use Case'] ?? $row['use_case'] ?? '',
                 'site' => $row['Base Site'] ?? $row['site'] ?? '',
                 'division' => $row['Division'] ?? $row['division'] ?? '',
-                'location_id' => $this->getLocationIdByName($row['Location'] ?? $row['location'] ?? ''),
+                'location_id' => $locationId,
                 'on_site' => strtolower($row['On Site'] ?? $row['on_site'] ?? 'yes') === 'yes',
                 'description' => $row['Description'] ?? $row['description'] ?? '',
                 'assigned_to' => $row['Assigned To'] ?? $row['assigned_to'] ?? '',
@@ -805,22 +831,13 @@ class Inventory {
     }
     
     private function getLocationIdByName($locationName) {
-        if (empty($locationName)) {
+        if (is_string($locationName) && trim($locationName) === '') {
             return 1; // Default location
         }
-        
-        $stmt = $this->db->prepare("SELECT id FROM locations WHERE name = ?");
+        $locationName = Location::normalize($locationName);
+        $stmt = $this->db->prepare("INSERT INTO locations (name) VALUES (?) ON DUPLICATE KEY UPDATE id = LAST_INSERT_ID(id)");
         $stmt->execute([$locationName]);
-        $location = $stmt->fetch();
-        
-        if ($location) {
-            return $location['id'];
-        } else {
-            // Create new location if it doesn't exist
-            $stmt = $this->db->prepare("INSERT INTO locations (name) VALUES (?)");
-            $stmt->execute([$locationName]);
-            return $this->db->lastInsertId();
-        }
+        return (int)$this->db->lastInsertId();
     }
     
     public function getUseCases() {

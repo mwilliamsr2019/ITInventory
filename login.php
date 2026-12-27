@@ -3,6 +3,7 @@ require_once __DIR__ . '/includes/session.php';
 require_once 'includes/functions.php';
 require_once 'classes/User.php';
 require_once 'classes/OktaConfig.php';
+require_once 'classes/LoginBranding.php';
 
 // Redirect if already logged in
 if (User::isLoggedIn()) {
@@ -10,6 +11,13 @@ if (User::isLoggedIn()) {
 }
 
 $oktaEnabled = false;
+$branding = ['banner_text' => '', 'has_image' => false];
+try {
+    $branding = LoginBranding::get();
+} catch (Throwable $e) {
+    error_log('Unable to load login branding.');
+}
+$hasBranding = $branding['banner_text'] !== '' || (bool)$branding['has_image'];
 try {
     $oktaEnabled = OktaConfig::isEnabled();
 } catch (Throwable $e) {
@@ -55,8 +63,22 @@ setNoCacheHeaders();
     <link href="assets/css/style.css" rel="stylesheet">
 </head>
 <body class="login-body">
+    <?php if ($hasBranding): ?>
+        <header class="container pt-3">
+            <div class="card shadow">
+                <div class="card-body text-center">
+                    <?php if ($branding['has_image']): ?>
+                        <img src="login_branding_image.php" alt="Organization branding" class="img-fluid mb-3" style="max-height: 160px;">
+                    <?php endif; ?>
+                    <?php if ($branding['banner_text'] !== ''): ?>
+                        <div style="white-space: pre-wrap;"><?php echo htmlspecialchars($branding['banner_text'], ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8'); ?></div>
+                    <?php endif; ?>
+                </div>
+            </div>
+        </header>
+    <?php endif; ?>
     <div class="container">
-        <div class="row justify-content-center align-items-center min-vh-100">
+        <div class="row justify-content-center <?php echo $hasBranding ? 'mt-3 pb-3' : 'align-items-center min-vh-100'; ?>">
             <div class="col-md-6 col-lg-4">
                 <div class="card shadow">
                     <div class="card-body p-5">

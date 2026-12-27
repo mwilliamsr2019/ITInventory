@@ -46,6 +46,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             'vendor' => sanitizeInput($_POST['vendor'] ?? ''),
             'status' => sanitizeInput($_POST['status'] ?? 'active')
         ];
+        if (array_key_exists('location_name', $_POST)) {
+            $data['location_name'] = $_POST['location_name'];
+        }
         
         // Add the item
         $result = $inventory->addItem($data);
@@ -178,15 +181,14 @@ $divisions = $inventory->getDivisions();
                                     
                                     <div class="mb-3">
                                         <label for="location_id" class="form-label">Location <span class="text-danger">*</span></label>
-                                        <select class="form-select" id="location_id" name="location_id" required>
-                                            <option value="">Select Location</option>
+                                        <input class="form-control" id="location_id" name="location_name" list="location-options"
+                                               maxlength="100" required placeholder="Select or enter a location"
+                                               value="<?php echo sanitizeInput(is_string($_POST['location_name'] ?? null) ? $_POST['location_name'] : ''); ?>">
+                                        <datalist id="location-options">
                                             <?php foreach ($locations as $location): ?>
-                                                <option value="<?php echo $location['id']; ?>" 
-                                                        <?php echo (($_POST['location_id'] ?? '') == $location['id']) ? 'selected' : ''; ?>>
-                                                    <?php echo sanitizeInput($location['name']); ?>
-                                                </option>
+                                                <option value="<?php echo sanitizeInput($location['name']); ?>">
                                             <?php endforeach; ?>
-                                        </select>
+                                        </datalist>
                                     </div>
 
                                     <div class="mb-3">

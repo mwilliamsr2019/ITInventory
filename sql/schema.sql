@@ -80,13 +80,21 @@ CREATE TABLE IF NOT EXISTS user_groups (
 -- Locations table
 CREATE TABLE IF NOT EXISTS locations (
     id INT AUTO_INCREMENT PRIMARY KEY,
-    name VARCHAR(100) UNIQUE NOT NULL,
+    name VARCHAR(100) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci UNIQUE NOT NULL,
     description TEXT,
     address TEXT,
     is_active BOOLEAN DEFAULT TRUE,
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
     updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
     INDEX idx_location_name (name)
+);
+
+CREATE TABLE IF NOT EXISTS login_branding (
+    id TINYINT UNSIGNED PRIMARY KEY,
+    banner_text TEXT NOT NULL,
+    image_data MEDIUMBLOB NULL,
+    image_mime VARCHAR(32) NULL,
+    updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
 );
 
 -- Inventory items table
@@ -163,8 +171,7 @@ CREATE TABLE IF NOT EXISTS user_sessions (
 INSERT IGNORE INTO locations (name, description) VALUES
 ('Main Office', 'Primary office location'),
 ('Data Center', 'Primary data center'),
-('Remote Office 1', 'First remote office location'),
-('Remote Office 2', 'Second remote office location'),
+('Remote Office', 'Remote office location'),
 ('Storage Facility', 'Equipment storage facility');
 
 -- Insert default groups

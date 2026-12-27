@@ -96,6 +96,7 @@ $mainMenuItems = [
 $adminMenuItems = [
     ['users.php', 'bi bi-people', 'Users'],
     ['ingest_settings.php', 'bi bi-hdd-network', 'Inventory API'],
+    ['login_branding_settings.php', 'bi bi-image', 'Login Branding'],
 ];
 
 // Error handling for session variables
