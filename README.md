@@ -17,6 +17,7 @@ A web-based IT asset inventory application built with PHP, MariaDB, and Bootstra
 - [LDAP and Directory Authentication](#ldap-and-directory-authentication)
 - [Okta and PIV Authentication](okta_piv.md)
 - [Security](#security-considerations)
+- [Security Audit](SECURITY-AUDIT.md)
 - [Troubleshooting](#troubleshooting-guide)
 - [API Status](#api-status)
 - [Contributing](#contributing)
