@@ -1,202 +1,210 @@
 # Security Audit
 
-**Assessment date:** 2026-12-27
+**Original assessment:** 2026-12-27, revision `39644d0`
 
-**Reviewed revision:** `39644d0`
+**Remediation review:** 2026-12-27, application revision `e513ec2`
 
-**Assessment result:** Compliance has **not** been established. The findings below
-include confirmed gaps that require remediation and further assessment.
-
-**Subsequent remediation:** Source changes address findings 1, 2, 3, and 5
-for the reviewed paths. Existing deployments require the authentication-audit
-migration described in the README and must be retested after deployment.
-Findings 4, 6, and 7 remain open. Audit coverage of other configuration changes,
-log protection, retention, and monitoring still require assessment.
+**Result:** NIST compliance has **not** been established. The original review
+identified seven findings: four have been addressed for the reviewed paths,
+and three remain open. Other application, infrastructure, and organizational
+controls still require assessment.
 
 ## Scope and limitations
 
-This is a repository-focused security review of the PHP application, Python
-collector, SQL schema and migrations, Docker deployment, ingestion proxy,
-configuration, and available tests. It examined authentication and authorization,
-sessions, logging, ingestion, uploads, deployment exposure, and selected
-inventory and administrative workflows. Syntax checks covered all 40 tracked PHP
-files; manual inspection and functional tests were selective and are not an
-exhaustive review of every execution path or dependency.
+The original repository-focused review examined selected PHP and Python code,
+authentication, authorization, sessions, logging, ingestion, uploads, SQL,
+Docker configuration, and tests. The remediation review checked the changes
+made after that assessment and their isolated test results. Neither review
+examined every execution path, dependency, infrastructure component, or
+organizational control.
 
-The assessment used an isolated Docker Compose project and database, not the
-production database. It did not assess the live infrastructure, client devices,
-identity-provider policy, certificates in use, organizational policies, or
-third-party components in depth. No independent penetration test, full
-control-by-control assessment, or independent certification was performed.
-Passing application tests does not establish NIST compliance.
+The assessment is not an independent penetration test, a complete
+control-by-control assessment, or a certification. Live LDAP/Active Directory
+and Okta/PIV authentication, identity-provider policies, certificate
+management, and the complete production infrastructure were not assessed.
+Passing tests and implementing individual safeguards do not establish NIST
+compliance.
 
 ## Standards and applicability
 
-| Publication | How it applies |
+| Publication | Applicability |
 |---|---|
-| [NIST SP 1800-16](https://csrc.nist.gov/pubs/sp/1800/16/final) | A practice guide for TLS server certificate management, not a general application control baseline. Certificate inventory, ownership, issuance, renewal, revocation, key custody, and monitoring require deployment evidence. |
-| [NIST SP 800-53 Rev. 5](https://csrc.nist.gov/pubs/sp/800/53/r5/upd1/final) | Catalog of security and privacy controls. Control references below indicate relevant topics, not a determination that a complete control is satisfied or deficient in every deployment. |
-| [NIST SP 800-53B](https://csrc.nist.gov/pubs/sp/800/53/b/upd1/final) | Provides low, moderate, high, and privacy control baselines. The system owner must categorize the system, select and tailor the baseline, and document common and inherited controls. No baseline was selected for this review. |
-| [NIST SP 800-171 Rev. 3](https://csrc.nist.gov/pubs/sp/800/171/r3/final) | Applies where specified for protecting controlled unclassified information in nonfederal systems. CUI scope, contractual applicability, and the required revision were not established. |
-| [SP 800-53A Rev. 5](https://csrc.nist.gov/pubs/sp/800/53/a/r5/final) and [SP 800-171A Rev. 3](https://csrc.nist.gov/pubs/sp/800/171/a/r3/final) | Assessment procedures to use for a formal, scoped evaluation with organizational and deployment evidence. |
+| [NIST SP 1800-16](https://csrc.nist.gov/pubs/sp/1800/16/final) | TLS server certificate management practice guide, not a general application baseline. Certificate inventory, issuance, renewal, revocation, key custody, and monitoring require deployment evidence. |
+| [NIST SP 800-53 Rev. 5](https://csrc.nist.gov/pubs/sp/800/53/r5/upd1/final) | Security and privacy control catalog. The mappings below identify relevant topics, not a determination that a complete control is satisfied. |
+| [NIST SP 800-53B](https://csrc.nist.gov/pubs/sp/800/53/b/upd1/final) | Low, moderate, high, and privacy control baselines. The system owner must categorize the system, select and tailor a baseline, and document inherited controls. No baseline was selected here. |
+| [NIST SP 800-171 Rev. 3](https://csrc.nist.gov/pubs/sp/800/171/r3/final) | Requirements for protecting controlled unclassified information in nonfederal systems where applicable. CUI scope, contractual applicability, and the required revision have not been established. |
+| [SP 800-53A Rev. 5](https://csrc.nist.gov/pubs/sp/800/53/a/r5/final) and [SP 800-171A Rev. 3](https://csrc.nist.gov/pubs/sp/800/171/a/r3/final) | Assessment procedures for a formal, scoped evaluation using application, organizational, and deployment evidence. |
 
-Mappings below are illustrative and do not imply that the cited controls are in
-every applicable baseline. Organization-defined parameters and compensating
-controls must be evaluated by the system owner.
+Control mappings are illustrative; they do not imply that a control is in the
+applicable baseline or that its organization-defined parameters are satisfied.
 
-## Findings
+## Findings and status
 
-Severity reflects potential impact in a typical deployment; confidence reflects
-the evidence available for the finding, not the probability of exploitation.
+Finding numbers and original severity ratings are retained from the initial
+review. Remediation status applies only to the described application paths.
 
-| # | Severity | Evidence | Finding | Confidence |
-|---|---|---|---|---|
-| 1 | High | `classes/User.php:341-344,360-386,408-418`; `users.php:9,235-243` | A disabled or demoted user's existing session retains its cached role and can continue accessing pages protected by that role. | 10/10 |
-| 2 | Medium | `users.php:199-201,266,290-305`; `includes/functions.php:273-275` | Full user rows, including password hashes, are copied into audit records on updates and deletions. | 10/10 |
-| 3 | Medium | `includes/functions.php:256-304`; `classes/Inventory.php:136,366,458`; `classes/User.php:21-60,390-399` | Some writes succeed when audit logging fails, and application login/logout events are not written to the audit log. | 9/10 |
-| 4 | Medium | `api/ingest.php:20-29,43-45`; `classes/AssetIngestion.php:97-115` | Collectors share one persistent bearer token and one audit actor; a holder can submit inventory changes without individual attribution or per-collector revocation. | 9/10 |
-| 5 | Medium | `classes/User.php:421-439`; `includes/functions.php:91-127`; `profile.php:55-67` | Self-service password changes enforce only minimum length, bypassing the application's other password validation rules. | 10/10 |
-| 6 | Low | `test.php:1-16,47-58`; `validate.php:1-5`; `Dockerfile:17` | Unauthenticated diagnostic scripts are present in the web root and disclose application and configuration test results. | 10/10 |
-| 7 | Low | `logout.php:1-10` | Logout accepts GET requests without CSRF validation, allowing a cross-site navigation to log out a user. | 10/10 |
+| # | Severity | Status | Finding |
+|---|---|---|---|
+| 1 | High | Remediated | Disabled or demoted users retained session privileges. |
+| 2 | Medium | Remediated in current database and code | User audit records retained password hashes. Older backups remain a separate concern. |
+| 3 | Medium | Remediated for reviewed paths; residual audit work | Some audited writes ignored logging failures, and application login/logout events were not recorded. |
+| 4 | Medium | **Open** | Collectors share one ingestion credential and audit actor. |
+| 5 | Medium | Remediated | Self-service password changes bypassed existing validation rules. |
+| 6 | Low | **Open** | Unauthenticated diagnostic scripts are present in the web root. |
+| 7 | Low | **Open** | Logout accepts GET requests without CSRF validation. |
 
-### 1. Sessions survive role changes and account deactivation
+### 1. Session privileges after account changes — remediated
 
-Session creation caches the user's role. Subsequent requests validate the
-session record and expiration but do not reload account status or role before
-`requireRole()` uses that cached value. Some settings pages perform additional
-database checks, but this is not consistently enforced. In the isolated test,
-an administrator was demoted and disabled through user management, yet the
-same session still received HTTP 200 from `users.php`.
+`classes/User.php:372-403` now checks the session against the current active
+account and refreshes the session role from the database on authenticated
+requests. `users.php:243-261` revokes all sessions when an administrator
+disables an account, within the account-update transaction. Demoted users retain
+their session but receive their current role; disabled users must sign in again
+after reactivation.
 
-**Recommendation:** Recheck active status and current authorization on every
-authenticated request, or invalidate all affected sessions atomically on
-deactivation and role changes. Cover local, directory, and OIDC accounts and
-test privilege removal and account disablement.
+Isolated tests exercised multiple sessions, role demotion and promotion,
+deactivation, reactivation, and rollback of a failed account update. Direct
+database deactivation was also checked at the next request.
+
+**Remaining assessment:** Verify all provisioning and revocation processes,
+including external identity providers and account changes outside the
+application. MFA and PIV depend on deployment policy.
 
 **Relevant controls:** 800-53 AC-2, AC-3, AC-12; 800-171 03.01.01 and 03.01.02.
 
-### 2. Password hashes retained in audit records
+### 2. Password hashes in user audit records — remediated
 
-User updates and deletions load complete user rows and pass them to `logAudit`,
-which serializes the values. An isolated user update confirmed that
-`old_values.password_hash` was stored. This unnecessarily duplicates sensitive
-credential material into logs and backups and broadens access and retention
-exposure; this finding does not assume that audit logs are publicly readable.
+`includes/functions.php:256-267` limits user audit values to an allowlist that
+excludes password hashes. The migration
+`sql/migrations/2026-12-27-authentication-audit.sql:15-20` removes top-level
+`password_hash` fields from existing user audit values. Isolated tests verified
+both new-record filtering and migration redaction.
 
-**Recommendation:** Audit an explicit allowlist of non-secret fields. Address
-existing audit records and backups under the organization's retention and
-incident-handling policies, and rotate affected credentials if warranted.
+The migration was applied to the then-current Compose deployment on
+2026-12-27 after a database backup; a post-migration count found no remaining
+top-level password-hash fields in user audit values. Existing backups and
+exports are not modified by the migration. Handle them under the applicable
+retention and incident-response policies and rotate credentials if warranted.
 
 **Relevant controls:** 800-53 AU-9, IA-5, SI-12; 800-171 03.03.08 and 03.05.07.
 
-### 3. Incomplete and fail-open auditing
+### 3. Incomplete and fail-open auditing — reviewed paths remediated
 
-`logAudit()` returns false on failure, but account and inventory operations
-generally ignore that result. Ingestion explicitly checks it. Login and logout
-paths update session/account data but do not call `logAudit()` for those
-events. External web-server or identity-provider logs may supplement this but
-were not assessed. The failure behavior was identified by source inspection,
-not by inducing a production logging failure.
+Inventory insert, update, and delete operations now reject failed audit
+writes within their transactions (`classes/Inventory.php:136,368,462`).
+Administrator user creation, modification, deletion, and password reset also
+roll back when audit logging fails (`users.php:149-188,243-294,318-388`).
+Ingestion already checked its audit result.
 
-**Recommendation:** Define auditable events and failure handling, record
-successful and failed authentication and logout as appropriate, and
-transactionally couple high-value changes to audit writes or apply a documented
-alternative. Protect and monitor audit storage and alert on failures.
+`authentication_audit_log` records application sign-in successes and failures,
+sign-outs, and local password changes. A successful sign-in or local password
+change requires its audit write; sign-out remains possible if logging fails,
+with errors sent to the application error log (`classes/User.php:347-370,
+405-419,443-475`; `includes/functions.php:316-332`). The audit migration creates
+the new table for existing installations.
+
+Isolated fault-injection tests verified rollback for the listed account and
+inventory operations, rejection of an unaudited sign-in and password change,
+and successful sign-out during an audit outage. **Residual work:** logging
+failures during failed sign-ins or sign-out fall back to the error log; some
+other configuration changes are not covered by these fixes. Event coverage,
+error-log alerting, audit protection, separation of duties, retention, review,
+and monitoring still require assessment and operational controls.
 
 **Relevant controls:** 800-53 AU-2, AU-3, AU-5, AU-9, AU-12; 800-171 03.03.01
 and 03.03.08.
 
-### 4. Shared ingestion credential and actor
+### 4. Shared ingestion credential and actor — open
 
-One environment-configured bearer token authenticates all collectors and
-attributes writes to one configured user. Rotation of the shared token can
-revoke it globally, but individual collectors cannot be independently revoked,
-scoped, or distinguished by the application audit actor. A token holder can
-create or update matching inventory records within the ingestion validation
-rules.
+`api/ingest.php:20-29,43-45` uses one environment-configured bearer token and
+one configured database actor for all collectors. A holder can submit inventory
+changes within validation rules, while application audit records cannot
+independently identify, scope, or revoke individual collectors. Global token
+rotation remains possible.
 
-**Recommendation:** Issue independently revocable, scoped credentials per
-collector, establish rotation and expiration policies, and record a verified
-collector identity in each audit event. Until then, protect the token and rotate
-it for all collectors after suspected exposure.
+**Recommendation:** Use independently revocable, scoped collector credentials
+and record a verified collector identity. Protect and rotate the shared token
+until an alternative is implemented.
 
 **Relevant controls:** 800-53 AC-2, AC-3, IA-2, IA-5, AU-3; 800-171 03.01.01,
 03.01.02, and 03.03.01.
 
-### 5. Inconsistent self-service password validation
+### 5. Inconsistent self-service password validation — remediated
 
-The password change path checks `PASSWORD_MIN_LENGTH` but does not call
-`validatePassword()`, whose default rules also check maximum length and
-character categories. A test account was able to set an eight-character
-single-character password in the isolated deployment.
+`classes/User.php:443-475` now applies the existing password validator to
+self-service changes and requires an audit write for a successful change.
+`profile.php` describes the policy, and administrator-generated temporary
+passwords satisfy the current composition rules. Isolated PHP and web tests
+confirmed that a weak password is rejected and a compliant password works.
 
-**Recommendation:** Define an organization-approved password policy and enforce
-it consistently in every local-password creation and change path. Do not treat
-the existing character-composition rules as universally required by NIST;
-evaluate current applicable identity guidance and the organization's policy.
+**Remaining assessment:** The system owner must approve and maintain the
+password policy. The application's composition rules should not be represented
+as universally required by NIST; evaluate current applicable identity guidance.
 
 **Relevant controls:** 800-53 IA-5; 800-171 03.05.07.
 
-### 6. Public diagnostic endpoints
+### 6. Public diagnostic endpoints — open
 
-In the isolated default app, unauthenticated requests to `test.php` and
-`validate.php` returned HTTP 200 and exposed diagnostic results, including
-database connectivity and installed feature checks. The impact depends on
-network exposure; the default Compose app port binds to loopback. The included
+`test.php` and `validate.php` are copied into the application web root by
+`Dockerfile:17`. The original isolated assessment received HTTP 200 without
+authentication and observed diagnostic results. Exposure depends on network
+configuration: the default app port binds to loopback and the included
 ingestion proxy only forwards `/gather`.
 
-**Recommendation:** Exclude diagnostic scripts from production images or
-restrict them to CLI use, and verify that the production web server denies
-them. Keep operational health checks minimal.
+**Recommendation:** Exclude these scripts from production images or restrict
+them to CLI use, and verify web-server denial.
 
 **Relevant controls:** 800-53 CM-7, SI-11; assess applicable 800-171 requirements.
 
-### 7. Logout CSRF
+### 7. Logout CSRF — open
 
-`logout.php` destroys the session regardless of request method or CSRF token.
-An isolated GET request logged out the test user. SameSite cookie settings
-limit some cross-site requests but do not prevent all top-level navigations.
+`logout.php:1-10` destroys the session without checking request method or CSRF
+token. The original isolated test confirmed logout through GET. SameSite cookie
+settings limit some cross-site requests but not all top-level navigations.
 
 **Recommendation:** Require a POST with a valid CSRF token and reject other
-methods. Preserve the existing logout form's token.
+methods.
 
 **Relevant controls:** 800-53 AC-12, SC-23; assess applicable 800-171 requirements.
 
 ## Selected control evidence and remaining work
 
-| Area | Observed implementation | Status and remaining evidence |
+| Area | Observed implementation | Remaining evidence or gap |
 |---|---|---|
-| Access and identity | Roles, local login lockout, optional LDAP and Okta, session regeneration, and administrator checks exist. | **Gap:** finding 1. MFA/PIV enforcement depends on deployment and identity-provider configuration. Verify provisioning, approvals, revocation, and all applicable accounts. |
-| Audit and accountability | Database audit records exist for inventory and user changes; ingestion rejects failed audit writes. | **Gap:** findings 2-4. Assess event coverage, reliable delivery, retention, access separation, monitoring, and incident response. |
-| Session and web protections | Session cookies use HttpOnly and SameSite=Lax; form CSRF protections, prepared queries, output encoding, and security headers are present in reviewed paths. | **Partial:** secure cookies depend on HTTPS or `SESSION_COOKIE_SECURE`; findings 1 and 7 remain. Review all routes and the actual reverse-proxy configuration. |
-| Ingestion and transport | The API checks a configured bearer token and validates request shape and size. The optional proxy provides TLS for `/gather`. | **Gap:** finding 4. The default UI uses loopback HTTP; the supplied proxy is not a general UI TLS proxy. Verify remote TLS termination, trust, and network restrictions for each deployment. |
-| Configuration and operations | The default app port binds to loopback, and secrets are configured separately from source. | **Unassessed:** host and container hardening, database privileges, backups and restoration, vulnerability and dependency management, monitoring, and supply-chain controls. Finding 6 applies to the supplied image. |
-| TLS certificate management | The optional proxy reads a certificate and private key from local files. | **Unassessed:** SP 1800-16 lifecycle practices, including certificate inventory, approved issuance, renewal, revocation, key protection, ownership, and expiry alerting. |
-| Organizational and inherited controls | Cannot be established from the repository. | **Unassessed:** system categorization, CUI boundary, policies, personnel, physical security, risk assessment, supplier agreements, continuity, incident response, and inherited platform controls. |
+| Access and identity | Roles, local login lockout, active-account and current-role checks, session regeneration, and optional LDAP/Okta. | Validate provisioning, external identity-provider policy, MFA/PIV, and account lifecycle procedures. |
+| Audit and accountability | User and inventory audit records, authentication events, audit-failure handling, and user-field redaction for the reviewed paths. | Findings 3 and 4 have residual or open work. Assess complete event coverage, failed-log delivery, protection, retention, monitoring, and incident response. |
+| Sessions and web protections | HttpOnly and SameSite=Lax cookies, form CSRF protections, prepared queries, output encoding, and security headers in reviewed paths. | Finding 7 remains. Secure cookies depend on HTTPS or `SESSION_COOKIE_SECURE`; review all routes and proxy configuration. |
+| Ingestion and transport | Bearer authentication, request validation, and an optional TLS ingestion proxy. | Finding 4 remains. The default UI uses loopback HTTP; the supplied proxy only forwards `/gather`. Verify remote TLS termination, trust, and network restrictions. |
+| Configuration and operations | The default app port binds to loopback and secrets are configured separately from source. | Finding 6 remains. Host and container hardening, backup restoration, dependency management, and supply-chain controls were not comprehensively assessed. |
+| TLS certificate management | The optional proxy reads a certificate and private key from local files. | Certificate inventory, issuance, renewal, revocation, key protection, ownership, and expiry alerting under SP 1800-16 are unassessed. |
+| Organizational and inherited controls | Cannot be established from the repository. | System categorization, CUI boundary, policies, personnel, physical security, risk assessment, continuity, incident response, and inherited platform controls are unassessed. |
 
-## Verification performed
+## Verification and deployment record
 
-- All 40 tracked PHP files passed `php -l`.
-- In the isolated container, `php validate.php` passed 119/119 checks and
-  `php test.php` passed 104/104 checks. On the host, `validate.php` reported
-  118/119 because the host PHP cURL extension was absent; the Docker image
-  includes it.
-- The isolated ingestion and location PHP integration tests passed. The Python
-  suite passed 19 tests, including the web integration tests against the
-  isolated app.
-- Isolated checks confirmed findings 1, 2, 5, 6, and 7 as described above.
-  Findings 3 and 4 are based on source inspection. None of these checks proves
-  a complete control implementation.
+- The original review checked all 40 then-tracked PHP files for syntax and
+  reproduced findings 1, 2, 5, 6, and 7 in an isolated deployment.
+- After remediation, PHP syntax checks passed, 22 Python tests passed, and the
+  isolated audit/password, session authorization, ingestion, and location PHP
+  integration tests passed. The audit tests included simulated logging outages.
+- In isolated Docker, `php validate.php` passed 119/119 checks and
+  `php test.php` passed 104/104 checks. An existing-schema migration test
+  verified audit-table creation and legacy test-data redaction.
+- On 2026-12-27, the then-current Compose database was backed up, the audit
+  migration applied, and the app container rebuilt. The app and database
+  reported healthy; the login page returned HTTP 200, and an unauthenticated
+  ingestion-proxy request returned HTTP 401. The deployed application files
+  checked matched the workspace, and production `php validate.php` passed
+  119/119 checks. These checks did not verify live LDAP/Okta sign-in, a backup
+  restoration, or TLS certificate trust.
 
 ## Recommended assessment sequence
 
-1. Remediate and regression-test the findings, prioritizing session revocation.
+1. Address open findings 4, 6, and 7, and evaluate the residual audit work.
 2. Establish the system boundary, deployment architecture, information types,
    CUI applicability, contractual revision, and 800-53B baseline and tailoring.
-3. Inventory and assign responsibility for inherited and organizational
-   controls; gather policy, configuration, operational, and test evidence.
+3. Assign inherited and organizational controls and gather policy,
+   configuration, operational, and test evidence.
 4. Assess applicable requirements using 800-53A and/or 800-171A, and review
-   TLS certificate management against the relevant SP 1800-16 practices.
-5. Record residual risks, owners, milestones, and independent assessment
-   results. Do not assert compliance until the appropriate authority accepts
-   the complete assessment.
+   certificate management against relevant SP 1800-16 practices.
+5. Record residual risks, owners, milestones, and independent results. Do not
+   assert compliance until the appropriate authority accepts the assessment.
