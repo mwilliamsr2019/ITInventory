@@ -18,6 +18,7 @@ $filters = [
     'model' => sanitizeInput($_GET['model'] ?? ''),
     'serial_number' => sanitizeInput($_GET['serial_number'] ?? ''),
     'property_number' => sanitizeInput($_GET['property_number'] ?? ''),
+    'asset_tag' => sanitizeInput($_GET['asset_tag'] ?? ''),
     'use_case' => sanitizeInput($_GET['use_case'] ?? ''),
     'site' => is_string($_GET['site'] ?? null) ? sanitizeInput($_GET['site']) : '',
     'location_id' => sanitizeInput($_GET['location_id'] ?? ''),
@@ -124,6 +125,11 @@ $sites = $inventory->getSites();
                                     <input type="text" class="form-control" id="property_number" name="property_number"
                                            value="<?php echo is_array($filters['property_number']) ? '' : sanitizeInput($filters['property_number']); ?>">
                                 </div>
+                                <div class="col-md-3 mb-3">
+                                    <label for="asset_tag" class="form-label">Asset Tag</label>
+                                    <input type="text" class="form-control" id="asset_tag" name="asset_tag"
+                                           value="<?php echo is_array($filters['asset_tag']) ? '' : sanitizeInput($filters['asset_tag']); ?>">
+                                </div>
                             </div>
                             <div class="row mt-3">
                                 <div class="col-md-3">
@@ -211,6 +217,7 @@ $sites = $inventory->getSites();
                                         <th>Model</th>
                                         <th>Serial Number</th>
                                         <th>Property Number</th>
+                                        <th>Asset Tag</th>
                                         <th>Use Case</th>
                                         <th>Base Site</th>
                                         <th>Location</th>
@@ -223,7 +230,7 @@ $sites = $inventory->getSites();
                                 <tbody>
                                     <?php if (empty($items)): ?>
                                         <tr>
-                                            <td colspan="12" class="text-center text-muted">No items found</td>
+                                            <td colspan="13" class="text-center text-muted">No items found</td>
                                         </tr>
                                     <?php else: ?>
                                         <?php foreach ($items as $item): ?>
@@ -233,6 +240,7 @@ $sites = $inventory->getSites();
                                                 <td><?php echo sanitizeInput($item['model']); ?></td>
                                                 <td><?php echo sanitizeInput($item['serial_number']); ?></td>
                                                 <td><?php echo sanitizeInput($item['property_number']); ?></td>
+                                                <td><?php echo sanitizeInput($item['asset_tag'] ?? ''); ?></td>
                                                 <td><?php echo sanitizeInput($item['use_case']); ?></td>
                                                 <td><?php echo sanitizeInput($item['site'] ?? '-'); ?></td>
                                                 <td><?php echo sanitizeInput($item['location_name']); ?></td>

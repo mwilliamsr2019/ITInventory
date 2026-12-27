@@ -17,6 +17,7 @@ $filters = [
     'model' => sanitizeInput($_GET['model'] ?? ''),
     'serial_number' => sanitizeInput($_GET['serial_number'] ?? ''),
     'property_number' => sanitizeInput($_GET['property_number'] ?? ''),
+    'asset_tag' => sanitizeInput($_GET['asset_tag'] ?? ''),
     'use_case' => sanitizeInput($_GET['use_case'] ?? ''),
     'site' => is_string($_GET['site'] ?? null) ? sanitizeInput($_GET['site']) : '',
     'location_id' => sanitizeInput($_GET['location_id'] ?? ''),

@@ -73,6 +73,8 @@ $displayValue = static function ($value): string {
                                     <dt class="col-sm-5">Model</dt><dd class="col-sm-7"><?php echo $displayValue($item['model']); ?></dd>
                                     <dt class="col-sm-5">Serial Number</dt><dd class="col-sm-7"><?php echo $displayValue($item['serial_number']); ?></dd>
                                     <dt class="col-sm-5">Property Number</dt><dd class="col-sm-7"><?php echo $displayValue($item['property_number']); ?></dd>
+                                    <dt class="col-sm-5">Asset Tag</dt><dd class="col-sm-7"><?php echo $displayValue($item['asset_tag']); ?></dd>
+                                    <dt class="col-sm-5">Chassis Type</dt><dd class="col-sm-7"><?php echo $displayValue($item['chassis_type']); ?></dd>
                                     <dt class="col-sm-5">Use Case</dt><dd class="col-sm-7"><?php echo $displayValue($item['use_case']); ?></dd>
                                     <dt class="col-sm-5">Status</dt><dd class="col-sm-7"><?php echo $displayValue(ucfirst($item['status'])); ?></dd>
                                 </dl>

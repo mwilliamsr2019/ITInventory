@@ -256,7 +256,7 @@ $recentItems = $inventory->searchItems([], 1, 5);
                                                 </span>
                                             </td>
                                             <td>
-                                                <a href="inventory.php?serial_number=<?php echo urlencode($item['serial_number']); ?>" class="btn btn-sm btn-info">
+                                                <a href="view_item.php?id=<?php echo (int)$item['id']; ?>" class="btn btn-sm btn-info">
                                                     <i class="bi bi-search"></i> View
                                                 </a>
                                             </td>

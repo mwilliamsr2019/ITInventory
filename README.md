@@ -26,7 +26,7 @@ A web-based IT asset inventory application built with PHP, MariaDB, and Bootstra
 ### Inventory Management
 - Track make, model, serial number, property number, warranty dates, Use Case, Base Site, Division, and Location.
 - Use Case values: Desktop, Laptop, Server, Network Equipment, Storage System, and Development.
-- Base Site values: Gathersburg, Boulder, and NCOE.
+- Base Site values: Gaithersburg, Boulder, and NCOE.
 - Optional Division values: 771, 775, and 776. Existing items remain unassigned until updated.
 - Track active, retired, excess, and repair statuses; assign items to users.
 - Add and edit inventory records; record changes in the audit log.
@@ -391,12 +391,12 @@ Existing databases are upgraded automatically when the application database user
 2. **Required Fields**: Fill in all fields marked with * (asterisk):
    - Make (manufacturer)
    - Model
-   - Serial Number (must be unique)
-   - Property Number (must be unique)
+   - Serial Number or Asset Tag (each must be unique when supplied)
    - Use Case (Desktop, Laptop, Server, etc.)
-   - Base Site (Gathersburg, Boulder, or NCOE)
+   - Base Site (Gaithersburg, Boulder, or NCOE)
    - Location
 3. **Optional Information**:
+   - Property Number (unique when supplied)
    - Division (771, 775, or 776)
    - Warranty End Date (YYYY-MM-DD format)
    - Excess Date (for disposal planning)
@@ -424,7 +424,7 @@ Division is optional and appears as unassigned on the dashboard when not set. Ex
 Make,Model,Serial Number,Property Number,Warranty End Date,Use Case,Base Site,Division,Location,On Site,Description,Assigned To,Purchase Date,Purchase Cost,Vendor,Status
 
 # Example row:
-Dell,OptiPlex 7090,ABC123456789,PROP-001234,2027-12-31,Desktop,Gathersburg,771,Main Office,Yes,Standard desktop computer,John Doe,2023-01-15,899.99,Dell Technologies,active
+Dell,OptiPlex 7090,ABC123456789,PROP-001234,2027-12-31,Desktop,Gaithersburg,771,Main Office,Yes,Standard desktop computer,John Doe,2023-01-15,899.99,Dell Technologies,active
 ```
 
 ### 📊 Importing CSV Data
@@ -507,13 +507,13 @@ Assigned To: john.doe, Status: active
 ### Required Fields
 - Make
 - Model
-- Serial Number
-- Property Number
+- Serial Number or Asset Tag
 - Use Case (must be: Desktop, Laptop, Server, Network Equipment, Storage System, Development)
-- Base Site (Gathersburg, Boulder, or NCOE)
+- Base Site (Gaithersburg, Boulder, or NCOE)
 - Location
 
 ### Optional Fields
+- Property Number
 - Warranty End Date (YYYY-MM-DD format)
 - Excess Date (YYYY-MM-DD format)
 - On Site (Yes/No)
@@ -527,9 +527,82 @@ Assigned To: john.doe, Status: active
 ### Sample CSV
 ```csv
 Make,Model,Serial Number,Property Number,Warranty End Date,Excess Date,Use Case,Base Site,Location,On Site,Description,Assigned To,Purchase Date,Purchase Cost,Vendor,Status
-Dell,OptiPlex 7090,ABC123456789,PROP-001234,2027-12-31,,Desktop,Gathersburg,Main Office,Yes,Standard desktop computer,John Doe,2023-01-15,899.99,Dell Technologies,active
+Dell,OptiPlex 7090,ABC123456789,PROP-001234,2027-12-31,,Desktop,Gaithersburg,Main Office,Yes,Standard desktop computer,John Doe,2023-01-15,899.99,Dell Technologies,active
 HP,ProBook 450,XYZ987654321,PROP-001235,2027-06-30,,Laptop,Boulder,Remote Office 1,No,Standard laptop,Jane Smith,2023-03-20,1299.99,HP Inc,active
 ```
+
+## Device ingestion API and agent
+
+The agent runs [Asset_Gather](https://github.com/mwilliamsr2019/Asset_Gather) on a remote Linux device and sends its `chassis.json` data to `POST /api/ingest.php`. Asset Tag is distinct from Property Number. Serial Number and Asset Tag are each unique when present; at least one usable identifier is required. Common firmware placeholders such as `Not Specified` are ignored.
+
+### Server setup
+
+1. Back up the database. For an **existing installation**, apply `sql/migrations/2026-12-27-add-asset-ingestion.sql` once using a database account with ALTER and UPDATE privileges. This adds the fields, makes missing serial/property numbers nullable, and changes existing `Gathersburg` sites to `Gaithersburg`. New installs already have the updated schema.
+2. Create or select an active application user to own ingestion audit records. Set `INGEST_API_USER_ID` to its numeric ID and `INGEST_API_TOKEN` to a dedicated random token of at least 32 characters. For example, generate a token using `openssl rand -hex 32`. Store it in the protected server environment file or Docker `.env`; do not commit it. The API is disabled until both settings are present. Set `INGEST_API_PUBLIC_URL` to the complete client-facing HTTPS URL; administrators can find it and reveal the token under **Administration > Inventory API**. Open that page only over HTTPS or a trusted local connection.
+3. For Docker, recreate the app with `docker compose --env-file .env up -d --build app`. For a native install, restart the web service after updating its protected environment file.
+4. Expose the endpoint **only through HTTPS** using a trusted reverse proxy and restrict network access to authorized devices. The app container itself listens on HTTP; protect the proxy-to-app connection and do not expose it directly. The token grants write access to this API to anyone possessing it. Use a dedicated audit user, restrict token access, and rotate the token on the server and agents if compromised.
+
+#### Optional Docker HTTPS proxy
+
+The Compose `ingest-proxy` profile exposes only `/gather` and forwards it to the ingestion API. Place a certificate and private key in `.local/ingest-tls/cert.pem` and `.local/ingest-tls/key.pem`, respectively; the certificate must be valid for the address clients use. Protect the private key and directory, and never distribute the key. `.local/` is excluded from Git and Docker build contexts.
+
+Set `INGEST_PROXY_BIND_IP` to the server's intended network interface in `.env` (the default is loopback only); `INGEST_PROXY_PORT` defaults to `28819`. Start the proxy with:
+
+```bash
+docker compose --env-file .env --profile ingest-proxy up -d ingest-proxy
+```
+
+For a self-signed certificate, securely distribute **only** `cert.pem` to clients and verify its SHA-256 fingerprint through a separate trusted channel:
+
+```bash
+openssl x509 -in .local/ingest-tls/cert.pem -noout -fingerprint -sha256 -enddate
+```
+
+Configure clients with `--ca-file /secure/path/cert.pem` or `IT_INVENTORY_CA_FILE=/secure/path/cert.pem`; this verifies the server certificate and hostname/IP rather than disabling TLS verification. Replace the certificate before it expires and redistribute the new public certificate. A firewall or network access control should limit access to authorized devices.
+
+### Run the agent
+
+Install Python 3 and `dmidecode`, and obtain `asset_gather.py` from Asset_Gather and `agents/asset_agent.py` from this repository. Hardware collection normally needs root; keep both scripts in a trusted, root-controlled directory. To configure a client with scripts in `/root`, become root, then create and edit a private configuration file:
+
+```bash
+sudo -i
+umask 077
+touch /root/.it-inventory-agent.env
+chmod 600 /root/.it-inventory-agent.env
+nano /root/.it-inventory-agent.env
+```
+
+Enter the following, replacing the example URL and token with the values from **Administration > Inventory API**. The server calls the token `INGEST_API_TOKEN`; the client uses the same value as `IT_INVENTORY_API_TOKEN`. Adjust the collector path if needed.
+
+```sh
+IT_INVENTORY_COLLECTOR='/root/asset_gather.py'
+IT_INVENTORY_API_URL='https://inventory.example.com/gather'
+IT_INVENTORY_API_TOKEN='paste-the-token-here'
+IT_INVENTORY_CA_FILE='/root/certs/cert.pem'
+```
+
+`IT_INVENTORY_CA_FILE` is needed for a self-signed certificate; omit it if the server certificate is already trusted. Securely copy only the public certificate to the client and verify its fingerprint as described above. Protect the file: it contains a credential and is sourced as shell code, so only root or trusted administrators should be able to modify it. Do not put the token in shell history or share the file.
+
+Run the agent as root, loading the file in a subshell so the settings do not remain in your interactive shell:
+
+```bash
+(
+  set -a
+  . /root/.it-inventory-agent.env
+  set +a
+  python3 /root/asset_agent.py
+)
+```
+
+For scheduled runs, add `--non-interactive` and configure any required values that the firmware cannot provide, as described below.
+
+The collector uses the System Information manufacturer (falling back to the chassis manufacturer) and Product Name. The website displays the manufacturer as **Make** and the product name as **Model**. If the product name is unavailable or a placeholder, the agent prompts for a model; for unattended use, provide `--model` or `IT_INVENTORY_MODEL`. `--model` also overrides a collected product name.
+
+The agent prompts for Use Case, Location, and Base Site; press Enter to use `Desktop`, `BLDG/225`, and `Gaithersburg`, respectively. Override them with `--use-case`, `--location`, and `--site`. For scheduled use, set `IT_INVENTORY_API_URL` and `IT_INVENTORY_API_TOKEN` through a protected service environment and add `--non-interactive`; optional `IT_INVENTORY_USE_CASE`, `IT_INVENTORY_LOCATION`, and `IT_INVENTORY_SITE` override the defaults. The default collector path is `./asset_gather.py`; set `IT_INVENTORY_COLLECTOR` or use `--collector` to change it. The command-line option takes precedence. `--report /path/to/chassis.json` submits an existing report instead. Reports contain asset identifiers and should be protected. The agent verifies HTTPS certificates, does not follow redirects, and allows HTTP only for loopback testing. When using the optional proxy, supply its `/gather` URL and, for a self-signed certificate, add `--ca-file /secure/path/cert.pem`.
+
+If firmware returns a blank value or a placeholder such as `Default string`, the agent prompts for a manufacturer or chassis type when needed, and for a serial number. You may leave the serial number blank and provide an asset tag instead; at least one must be a real, stable identifier. For unattended runs, supply missing values with `--manufacturer`, `--chassis-type`, `--serial-number`, or `--asset-tag`, or through the corresponding `IT_INVENTORY_MANUFACTURER`, `IT_INVENTORY_CHASSIS_TYPE`, `IT_INVENTORY_SERIAL_NUMBER`, and `IT_INVENTORY_ASSET_TAG` environment variables. Protect configuration containing device identifiers.
+
+The API accepts a JSON object containing `manufacturer`, `type`, `serial_number`, `asset_tag`, `model`, `use_case`, `location`, and `site`, plus optional `product_name`, authenticated with `Authorization: Bearer <token>`. A usable `product_name` replaces `model` on creation and updates; the agent sends its chosen model as `product_name` when the collector reports a usable product name. Without it, existing models are preserved for compatibility with older agents. The API creates a missing location and a new inventory item, or updates a matching item's manufacturer, chassis type, and missing identifiers. For Dell manufacturers (`Dell`, `Dell Inc`, `Dell Inc.`, or `Dell Technologies`, case-insensitive), a usable ingested asset tag also replaces the property number on creation and updates. If the tag is missing or the manufacturer is not Dell, the property number is preserved. Existing use case, location, site, and other manually maintained fields are preserved. An identifier already belonging to another item, conflicting identifiers, an inactive location, or a deleted matching item results in HTTP 409; no automatic merge or restoration occurs. Successful creation returns HTTP 201 and `{\"id\": ..., \"result\": \"created\"}`; updates return HTTP 200 and `\"updated\"`. Validation errors return HTTP 422. All successful writes are audited under the configured user.
 
 ## LDAP and Directory Authentication
 

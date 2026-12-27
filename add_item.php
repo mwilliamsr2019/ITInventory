@@ -31,6 +31,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             'model' => sanitizeInput($_POST['model'] ?? ''),
             'serial_number' => sanitizeInput($_POST['serial_number'] ?? ''),
             'property_number' => sanitizeInput($_POST['property_number'] ?? ''),
+            'asset_tag' => sanitizeInput($_POST['asset_tag'] ?? ''),
             'warranty_end_date' => sanitizeInput($_POST['warranty_end_date'] ?? ''),
             'excess_date' => sanitizeInput($_POST['excess_date'] ?? ''),
             'use_case' => sanitizeInput($_POST['use_case'] ?? ''),
@@ -128,15 +129,22 @@ $divisions = $inventory->getDivisions();
                                     </div>
                                     
                                     <div class="mb-3">
-                                        <label for="serial_number" class="form-label">Serial Number <span class="text-danger">*</span></label>
+                                        <label for="serial_number" class="form-label">Serial Number</label>
                                         <input type="text" class="form-control" id="serial_number" name="serial_number" 
-                                               value="<?php echo sanitizeInput($_POST['serial_number'] ?? ''); ?>" required>
+                                               value="<?php echo sanitizeInput($_POST['serial_number'] ?? ''); ?>">
+                                        <div class="form-text">A serial number or asset tag is required.</div>
                                     </div>
                                     
                                     <div class="mb-3">
-                                        <label for="property_number" class="form-label">Property Number <span class="text-danger">*</span></label>
+                                        <label for="property_number" class="form-label">Property Number</label>
                                         <input type="text" class="form-control" id="property_number" name="property_number" 
-                                               value="<?php echo sanitizeInput($_POST['property_number'] ?? ''); ?>" required>
+                                               value="<?php echo sanitizeInput($_POST['property_number'] ?? ''); ?>">
+                                    </div>
+
+                                    <div class="mb-3">
+                                        <label for="asset_tag" class="form-label">Asset Tag</label>
+                                        <input type="text" class="form-control" id="asset_tag" name="asset_tag"
+                                               value="<?php echo sanitizeInput($_POST['asset_tag'] ?? ''); ?>">
                                     </div>
                                     
                                     <div class="mb-3">

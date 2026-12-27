@@ -47,7 +47,8 @@ $sampleData = [
         'Warranty End Date' => '2025-12-31',
         'Excess Date' => '',
         'Use Case' => 'Desktop',
-        'Base Site' => 'Gathersburg',
+        'Base Site' => 'Gaithersburg',
+        'Asset Tag' => 'ASSET-001',
         'Division' => '771',
         'Location' => 'Main Office',
         'On Site' => 'Yes',
@@ -153,7 +154,7 @@ $sampleCsv = arrayToCsv($sampleData);
                                 <h6>CSV Format Requirements:</h6>
                                 <ul class="small">
                                     <li>First row must contain column headers</li>
-                                    <li>Required fields: Make, Model, Serial Number, Property Number, Use Case, Base Site, Location</li>
+                                    <li>Required fields: Make, Model, Use Case, Base Site, Location, and a Serial Number or Asset Tag</li>
                                     <li>Use Case must be one of: <?php echo implode(', ', $useCases); ?></li>
                                     <li>Division is optional; when provided, use 771, 775, or 776</li>
                                     <li>Status must be one of: <?php echo implode(', ', $statuses); ?></li>

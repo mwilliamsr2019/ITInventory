@@ -30,6 +30,9 @@ services:
       DB_USER: inventory_user
       DB_PASS: ${DB_PASS:?Set DB_PASS in .env}
       DB_CHARSET: utf8mb4
+      INGEST_API_TOKEN: ${INGEST_API_TOKEN:-}
+      INGEST_API_USER_ID: ${INGEST_API_USER_ID:-}
+      INGEST_API_PUBLIC_URL: ${INGEST_API_PUBLIC_URL:-}
       LDAP_ENABLED: "false"
       LDAP_ENCRYPTION_KEY: ${LDAP_ENCRYPTION_KEY:-}
       SESSION_TIMEOUT: "3600"
@@ -47,6 +50,20 @@ services:
       interval: 10s
       timeout: 5s
       retries: 12
+
+  ingest-proxy:
+    image: nginx:1.27-alpine
+    profiles: ["ingest-proxy"]
+    restart: unless-stopped
+    depends_on:
+      app:
+        condition: service_healthy
+    ports:
+      - "${INGEST_PROXY_BIND_IP:-127.0.0.1}:${INGEST_PROXY_PORT:-28819}:443"
+    volumes:
+      - ./config/ingest-nginx.conf:/etc/nginx/conf.d/default.conf:ro
+      - ./.local/ingest-tls/cert.pem:/etc/nginx/tls/cert.pem:ro
+      - ./.local/ingest-tls/key.pem:/etc/nginx/tls/key.pem:ro
 
 volumes:
   db-data:

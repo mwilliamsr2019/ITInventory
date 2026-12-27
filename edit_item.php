@@ -45,8 +45,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $data = [
             'make' => $postedString('make', $item['make']),
             'model' => $postedString('model', $item['model']),
-            'serial_number' => $postedString('serial_number', $item['serial_number']),
-            'property_number' => $postedString('property_number', $item['property_number']),
+            'serial_number' => $postedString('serial_number', $item['serial_number'] ?? ''),
+            'property_number' => $postedString('property_number', $item['property_number'] ?? ''),
+            'asset_tag' => $postedString('asset_tag', $item['asset_tag'] ?? ''),
             'warranty_end_date' => $postedString('warranty_end_date', $item['warranty_end_date'] ?? ''),
             'excess_date' => $postedString('excess_date', $item['excess_date'] ?? ''),
             'use_case' => $postedString('use_case', $item['use_case']),
@@ -133,12 +134,17 @@ $divisions = $inventory->getDivisions();
                                         <input type="text" class="form-control" id="model" name="model" value="<?php echo sanitizeInput($formData['model']); ?>" required>
                                     </div>
                                     <div class="mb-3">
-                                        <label for="serial_number" class="form-label">Serial Number <span class="text-danger">*</span></label>
-                                        <input type="text" class="form-control" id="serial_number" name="serial_number" value="<?php echo sanitizeInput($formData['serial_number']); ?>" required>
+                                        <label for="serial_number" class="form-label">Serial Number</label>
+                                        <input type="text" class="form-control" id="serial_number" name="serial_number" value="<?php echo sanitizeInput($formData['serial_number'] ?? ''); ?>">
+                                        <div class="form-text">A serial number or asset tag is required.</div>
                                     </div>
                                     <div class="mb-3">
-                                        <label for="property_number" class="form-label">Property Number <span class="text-danger">*</span></label>
-                                        <input type="text" class="form-control" id="property_number" name="property_number" value="<?php echo sanitizeInput($formData['property_number']); ?>" required>
+                                        <label for="property_number" class="form-label">Property Number</label>
+                                        <input type="text" class="form-control" id="property_number" name="property_number" value="<?php echo sanitizeInput($formData['property_number'] ?? ''); ?>">
+                                    </div>
+                                    <div class="mb-3">
+                                        <label for="asset_tag" class="form-label">Asset Tag</label>
+                                        <input type="text" class="form-control" id="asset_tag" name="asset_tag" value="<?php echo sanitizeInput($formData['asset_tag'] ?? ''); ?>">
                                     </div>
                                     <div class="mb-3">
                                         <label for="use_case" class="form-label">Use Case <span class="text-danger">*</span></label>

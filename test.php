@@ -7,6 +7,7 @@ require_once 'includes/db_connect.php';
 require_once 'includes/functions.php';
 require_once 'classes/User.php';
 require_once 'classes/Inventory.php';
+require_once 'classes/AssetIngestion.php';
 require_once 'classes/OktaConfig.php';
 if (file_exists(__DIR__ . '/vendor/autoload.php')) {
     require_once __DIR__ . '/vendor/autoload.php';
@@ -137,6 +138,16 @@ test("addItem method exists", method_exists('Inventory', 'addItem'));
 test("searchItems method exists", method_exists('Inventory', 'searchItems'));
 test("importFromCsv method exists", method_exists('Inventory', 'importFromCsv'));
 test("getItemsForCsv method exists", method_exists('Inventory', 'getItemsForCsv'));
+$assetReport = [
+    'manufacturer' => 'Dell', 'type' => 'Desktop', 'serial_number' => 'SER-1',
+    'asset_tag' => 'Not Specified', 'model' => 'Dell', 'use_case' => 'Desktop',
+    'location' => 'BLDG/225', 'site' => 'Gaithersburg'
+];
+$validatedReport = AssetIngestion::validate($assetReport);
+test("Firmware placeholder identifiers are ignored", $validatedReport['asset_tag'] === '' && $validatedReport['serial_number'] === 'SER-1');
+testException("Reports without usable identifiers are rejected", fn() => AssetIngestion::validate(array_merge($assetReport, ['serial_number' => 'Unknown'])));
+testException("Invalid ingestion use cases are rejected", fn() => AssetIngestion::validate(array_merge($assetReport, ['use_case' => 'Invalid'])));
+testException("Non-string ingestion fields are rejected", fn() => AssetIngestion::validate(array_merge($assetReport, ['serial_number' => ['SER-1']])));
 try {
     $inventory = new Inventory();
     foreach (['771', '775', '776', ''] as $division) {

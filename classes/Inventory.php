@@ -37,14 +37,14 @@ class Inventory {
      */
     private const VALID_STATUSES = ['active', 'retired', 'excess', 'repair'];
 
-    private const VALID_SITES = ['Gathersburg', 'Boulder', 'NCOE'];
+    private const VALID_SITES = ['Gaithersburg', 'Boulder', 'NCOE'];
     private const VALID_DIVISIONS = ['771', '775', '776'];
     
     /**
      * Required fields for item creation
      * @var array
      */
-    private const REQUIRED_FIELDS = ['make', 'model', 'serial_number', 'property_number', 'use_case', 'location_id', 'site'];
+    private const REQUIRED_FIELDS = ['make', 'model', 'use_case', 'location_id', 'site'];
     
     /**
      * Constructor
@@ -116,11 +116,11 @@ class Inventory {
             // Check for duplicates within transaction
             return $this->db->transaction(function() use ($data) {
                 // Double-check for duplicates (race condition protection)
-                if ($this->serialNumberExists($data['serial_number'])) {
+                if (isset($data['serial_number']) && $data['serial_number'] !== '' && $this->serialNumberExists($data['serial_number'])) {
                     throw new RuntimeException('Serial number already exists');
                 }
                 
-                if ($this->propertyNumberExists($data['property_number'])) {
+                if (isset($data['property_number']) && $data['property_number'] !== '' && $this->propertyNumberExists($data['property_number'])) {
                     throw new RuntimeException('Property number already exists');
                 }
                 
@@ -165,6 +165,17 @@ class Inventory {
         foreach (self::REQUIRED_FIELDS as $field) {
             if (empty($data[$field])) {
                 $errors[$field] = "Field '$field' is required";
+            }
+            if (($data['serial_number'] ?? '') === '' && ($data['asset_tag'] ?? '') === '') {
+                $errors['serial_number'] = 'A serial number or asset tag is required';
+            }
+            if (isset($data['asset_tag']) && $data['asset_tag'] !== '') {
+                $stmt = $this->db->prepare("SELECT id FROM inventory_items WHERE asset_tag = ?");
+                $stmt->execute([$data['asset_tag']]);
+                $match = $stmt->fetchColumn();
+                if ($match !== false && (int)$match !== $excludeId) {
+                    $errors['asset_tag'] = 'Asset tag already exists';
+                }
             }
         }
         
@@ -219,11 +230,11 @@ class Inventory {
         
         // Check for duplicates (only if not excluding current item)
         if ($excludeId === null) {
-            if (isset($data['serial_number']) && $this->serialNumberExists($data['serial_number'])) {
+            if (isset($data['serial_number']) && $data['serial_number'] !== '' && $this->serialNumberExists($data['serial_number'])) {
                 $errors['serial_number'] = 'Serial number already exists';
             }
             
-            if (isset($data['property_number']) && $this->propertyNumberExists($data['property_number'])) {
+            if (isset($data['property_number']) && $data['property_number'] !== '' && $this->propertyNumberExists($data['property_number'])) {
                 $errors['property_number'] = 'Property number already exists';
             }
         }
@@ -244,17 +255,18 @@ class Inventory {
     private function insertItem(array $data): int {
         $stmt = $this->db->prepare("
             INSERT INTO inventory_items (
-                make, model, serial_number, property_number, warranty_end_date, excess_date,
+                make, model, serial_number, property_number, asset_tag, warranty_end_date, excess_date,
                 use_case, location_id, site, division, on_site, description, assigned_to, purchase_date,
                 purchase_cost, vendor, status, created_by
-            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
         ");
         
         $stmt->execute([
             $data['make'],
             $data['model'],
-            $data['serial_number'],
-            $data['property_number'],
+            ($data['serial_number'] ?? '') === '' ? null : $data['serial_number'],
+            ($data['property_number'] ?? '') === '' ? null : $data['property_number'],
+            ($data['asset_tag'] ?? '') === '' ? null : $data['asset_tag'],
             !empty($data['warranty_end_date']) ? $data['warranty_end_date'] : null,
             !empty($data['excess_date']) ? $data['excess_date'] : null,
             $data['use_case'],
@@ -295,6 +307,9 @@ class Inventory {
             if (!array_key_exists('division', $data)) {
                 $data['division'] = $existingItem['division'];
             }
+            if (!array_key_exists('asset_tag', $data)) {
+                $data['asset_tag'] = $existingItem['asset_tag'];
+            }
             
             // Validate input data
             $validation = $this->validateItemData($data, $id);
@@ -307,7 +322,7 @@ class Inventory {
             }
             
             // Check for duplicates excluding current item
-            if (isset($data['serial_number']) &&
+            if (isset($data['serial_number']) && $data['serial_number'] !== '' &&
                 $data['serial_number'] !== $existingItem['serial_number'] &&
                 $this->serialNumberExists($data['serial_number'])) {
                 return [
@@ -316,7 +331,7 @@ class Inventory {
                 ];
             }
             
-            if (isset($data['property_number']) &&
+            if (isset($data['property_number']) && $data['property_number'] !== '' &&
                 $data['property_number'] !== $existingItem['property_number'] &&
                 $this->propertyNumberExists($data['property_number'])) {
                 return [
@@ -357,7 +372,7 @@ class Inventory {
     private function updateItemInDatabase(int $id, array $data): void {
         $stmt = $this->db->prepare("
             UPDATE inventory_items
-            SET make = ?, model = ?, serial_number = ?, property_number = ?,
+            SET make = ?, model = ?, serial_number = ?, property_number = ?, asset_tag = ?,
                 warranty_end_date = ?, excess_date = ?, use_case = ?,
                 location_id = ?, site = ?, division = ?, on_site = ?, description = ?, assigned_to = ?,
                 purchase_date = ?, purchase_cost = ?, vendor = ?, status = ?
@@ -367,8 +382,9 @@ class Inventory {
         $stmt->execute([
             $data['make'] ?? null,
             $data['model'] ?? null,
-            $data['serial_number'] ?? null,
-            $data['property_number'] ?? null,
+            ($data['serial_number'] ?? '') === '' ? null : $data['serial_number'],
+            ($data['property_number'] ?? '') === '' ? null : $data['property_number'],
+            ($data['asset_tag'] ?? '') === '' ? null : $data['asset_tag'],
             !empty($data['warranty_end_date']) ? $data['warranty_end_date'] : null,
             !empty($data['excess_date']) ? $data['excess_date'] : null,
             $data['use_case'] ?? null,
@@ -571,7 +587,7 @@ class Inventory {
         $paramIndex = 0;
         
         // Text-based searches with LIKE
-        $textFields = ['make', 'model', 'serial_number', 'property_number', 'description', 'assigned_to'];
+        $textFields = ['make', 'model', 'serial_number', 'property_number', 'asset_tag', 'description', 'assigned_to'];
         foreach ($textFields as $field) {
             if (!empty($filters[$field])) {
                 $paramName = ':param' . $paramIndex++;
@@ -666,6 +682,11 @@ class Inventory {
             $whereConditions[] = "i.property_number LIKE ?";
             $params[] = '%' . $filters['property_number'] . '%';
         }
+
+        if (!empty($filters['asset_tag'])) {
+            $whereConditions[] = "i.asset_tag LIKE ?";
+            $params[] = '%' . $filters['asset_tag'] . '%';
+        }
         
         if (!empty($filters['use_case'])) {
             $whereConditions[] = "i.use_case = ?";
@@ -696,7 +717,7 @@ class Inventory {
         
         $stmt = $this->db->prepare("
             SELECT 
-                i.make, i.model, i.serial_number, i.property_number,
+                i.make, i.model, i.serial_number, i.property_number, i.asset_tag AS `Asset Tag`,
                 i.warranty_end_date, i.excess_date, i.use_case, i.site AS `Base Site`, i.division AS `Division`,
                 l.name as location, i.on_site, i.description,
                 i.assigned_to, i.purchase_date, i.purchase_cost,
@@ -738,6 +759,7 @@ class Inventory {
                 'model' => $row['Model'] ?? $row['model'] ?? '',
                 'serial_number' => $row['Serial Number'] ?? $row['serial_number'] ?? '',
                 'property_number' => $row['Property Number'] ?? $row['property_number'] ?? '',
+                'asset_tag' => $row['Asset Tag'] ?? $row['asset_tag'] ?? '',
                 'warranty_end_date' => $row['Warranty End Date'] ?? $row['warranty_end_date'] ?? '',
                 'excess_date' => $row['Excess Date'] ?? $row['excess_date'] ?? '',
                 'use_case' => $row['Use Case'] ?? $row['use_case'] ?? '',

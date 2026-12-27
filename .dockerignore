@@ -2,6 +2,7 @@
 .github
 .copilot
 .env
+.local/
 vendor/
 *.log
 *.tmp
