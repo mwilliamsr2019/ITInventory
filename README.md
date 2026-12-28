@@ -20,7 +20,7 @@ A web-based IT asset inventory application built with PHP, MariaDB, and Bootstra
 - [Security Audit](SECURITY-AUDIT.md)
 - [Troubleshooting](#troubleshooting-guide)
 - [API Status](#api-status)
-- [Device ingestion API and Agent)(#device-ingestion-api-and-agent) 
+- [Device ingestion API and Agent](#device-ingestion-api-and-agent)
 - [Contributing](#contributing)
 - [License](#license)
 
