@@ -12,6 +12,8 @@
    ========================================================================== */
 
 :root {
+  color-scheme: light;
+
   /* Color System - Semantic naming for consistency */
   --color-primary: #4e73df;
   --color-primary-dark: #2e59d9;
@@ -1043,47 +1045,6 @@ a:hover {
   clip: rect(0, 0, 0, 0);
   white-space: nowrap;
   border: 0;
-}
-
-/* ==========================================================================
-   14. DARK MODE SUPPORT
-   ========================================================================== */
-
-@media (prefers-color-scheme: dark) {
-  :root {
-    --color-primary: #6f8fef;
-    --color-primary-dark: #4e73df;
-    --color-light: #1a1a1a;
-    --color-dark: #f8f9fc;
-    --sidebar-background: #171a21;
-    --sidebar-foreground: #e6e9ef;
-    --sidebar-muted: #aab2c0;
-    --sidebar-hover: #272d38;
-    --sidebar-border: #353b47;
-  }
-  
-  body {
-    background-color: #0f0f0f;
-    color: var(--color-gray-200);
-  }
-  
-  .card {
-    background-color: #1a1a1a;
-    color: var(--color-gray-200);
-  }
-  
-  .table th {
-    background-color: #2a2a2a;
-    color: var(--color-gray-200);
-  }
-  
-  .form__input,
-  .form__select,
-  .form__textarea {
-    background-color: #1a1a1a;
-    color: var(--color-gray-200);
-    border-color: #3a3a3a;
-  }
 }
 
 /* ==========================================================================
