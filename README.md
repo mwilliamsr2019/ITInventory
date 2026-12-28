@@ -537,7 +537,7 @@ Dell,OptiPlex 7090,ABC123456789,PROP-001234,2027-12-31,,Desktop,Gaithersburg,Mai
 HP,ProBook 450,XYZ987654321,PROP-001235,2027-06-30,,Laptop,Boulder,Remote Office 1,No,Standard laptop,Jane Smith,2023-03-20,1299.99,HP Inc,active
 ```
 
-## Device ingestion API and agent
+### Device ingestion API and agent
 
 The agent runs [Asset_Gather](https://github.com/mwilliamsr2019/Asset_Gather) on a remote Linux device and sends its `chassis.json` data to `POST /api/ingest.php`. Asset Tag is distinct from Property Number. Serial Number and Asset Tag are each unique when present; at least one usable identifier is required. Common firmware placeholders such as `Not Specified` are ignored.
 
