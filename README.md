@@ -19,7 +19,6 @@ A web-based IT asset inventory application built with PHP, MariaDB, and Bootstra
 - [Security](#security-considerations)
 - [Security Audit](SECURITY-AUDIT.md)
 - [Troubleshooting](#troubleshooting-guide)
-- [API Status](#api-status)
 - [Device ingestion API and Agent](#device-ingestion-api-and-agent)
 - [Contributing](#contributing)
 - [License](#license)
@@ -922,10 +921,6 @@ sudo tail -n 50 /var/log/mysql/error.log
 ```
 
 For bugs and feature requests, use the [GitHub Issues](https://github.com/mwilliamsr2019/ITInventory/issues) page. Do not include credentials or sensitive inventory data.
-
-## API Status
-
-This repository does not currently include a REST API, API-key authentication, or API client libraries. Use the authenticated web application for inventory and account management.
 
 ## Performance Notes
 
