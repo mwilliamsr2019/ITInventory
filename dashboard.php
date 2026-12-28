@@ -67,16 +67,8 @@ $itemsByDivision = $db->prepare("
 $itemsByDivision->execute();
 $itemsByDivision = $itemsByDivision->fetchAll();
 
-// Warranty expiring soon (next 30 days)
-$warrantyExpiring = $db->prepare("
-    SELECT COUNT(*) as count 
-    FROM inventory_items 
-    WHERE warranty_end_date IS NOT NULL 
-    AND warranty_end_date <= DATE_ADD(NOW(), INTERVAL 30 DAY)
-    AND status = 'active'
-");
-$warrantyExpiring->execute();
-$warrantyExpiring = $warrantyExpiring->fetch()['count'];
+// Active items with expired warranties or warranties expiring within 30 days
+$warrantyExpiring = $inventory->searchItems(['warranty_status' => 'due', 'status' => 'active'], 1, 1)['total'];
 
 // Recent items
 $recentItems = $inventory->searchItems([], 1, 5);
@@ -147,12 +139,12 @@ $recentItems = $inventory->searchItems([], 1, 5);
                     </div>
                     
                     <div class="col-xl-3 col-md-6 mb-4">
-                        <div class="card border-left-warning shadow h-100 py-2">
+                        <a href="inventory.php?warranty_status=due&amp;status=active" class="card border-left-warning shadow h-100 py-2 text-decoration-none" aria-label="View active items with expired warranties or warranties expiring within 30 days">
                             <div class="card-body">
                                 <div class="row no-gutters align-items-center">
                                     <div class="col mr-2">
                                         <div class="text-xs font-weight-bold text-warning text-uppercase mb-1">
-                                            Warranty Expiring (30 days)</div>
+                                            Warranty Expired or Expiring (30 days)</div>
                                         <div class="h5 mb-0 font-weight-bold text-gray-800"><?php echo $warrantyExpiring; ?></div>
                                     </div>
                                     <div class="col-auto">
@@ -160,7 +152,7 @@ $recentItems = $inventory->searchItems([], 1, 5);
                                     </div>
                                 </div>
                             </div>
-                        </div>
+                        </a>
                     </div>
                 </div>
                 

@@ -13,21 +13,26 @@ $inventory = new Inventory();
 
 // Get filter parameters
 $filters = [
-    'make' => sanitizeInput($_GET['make'] ?? ''),
-    'model' => sanitizeInput($_GET['model'] ?? ''),
-    'serial_number' => sanitizeInput($_GET['serial_number'] ?? ''),
-    'property_number' => sanitizeInput($_GET['property_number'] ?? ''),
-    'asset_tag' => sanitizeInput($_GET['asset_tag'] ?? ''),
-    'use_case' => sanitizeInput($_GET['use_case'] ?? ''),
-    'site' => is_string($_GET['site'] ?? null) ? sanitizeInput($_GET['site']) : '',
-    'location_id' => sanitizeInput($_GET['location_id'] ?? ''),
-    'status' => sanitizeInput($_GET['status'] ?? ''),
-    'assigned_to' => sanitizeInput($_GET['assigned_to'] ?? '')
+    'make' => $_GET['make'] ?? '',
+    'model' => $_GET['model'] ?? '',
+    'serial_number' => $_GET['serial_number'] ?? '',
+    'property_number' => $_GET['property_number'] ?? '',
+    'asset_tag' => $_GET['asset_tag'] ?? '',
+    'use_case' => $_GET['use_case'] ?? '',
+    'site' => $_GET['site'] ?? '',
+    'location_id' => $_GET['location_id'] ?? '',
+    'status' => $_GET['status'] ?? '',
+    'assigned_to' => $_GET['assigned_to'] ?? '',
+    'warranty_status' => is_string($_GET['warranty_status'] ?? null) ? $_GET['warranty_status'] : ''
 ];
+$warrantyOptions = ['' => 'All Warranties', 'due' => 'Expired or Expiring Within 30 Days', 'expiring' => 'Expiring Within 30 Days', 'expired' => 'Out of Warranty', 'covered' => 'In Warranty', 'unknown' => 'No Warranty Date'];
+if (!array_key_exists($filters['warranty_status'], $warrantyOptions)) {
+    $filters['warranty_status'] = '';
+}
 
 // Ensure filter values are strings for form inputs
 foreach ($filters as $key => $value) {
-    if (is_array($value)) {
+    if (!is_string($value)) {
         $filters[$key] = '';
     }
 }
@@ -37,7 +42,7 @@ if (isset($_GET['download'])) {
     // Validate CSRF token
     if (!validateCSRFToken($_GET['csrf_token'] ?? '')) {
         $_SESSION['error'] = 'Invalid request token';
-        redirect('export.php');
+        redirect('export.php?' . http_build_query($filters));
     }
     
     // Get data for export
@@ -45,7 +50,7 @@ if (isset($_GET['download'])) {
     
     if (empty($exportData)) {
         $_SESSION['error'] = 'No data to export';
-        redirect('export.php');
+        redirect('export.php?' . http_build_query($filters));
     }
     
     // Create CSV content
@@ -132,28 +137,44 @@ $previewItems = $previewData['items'];
                             </div>
                             <div class="card-body">
                                 <form method="GET" id="exportForm">
+                                    <input type="hidden" name="csrf_token" value="<?php echo generateCSRFToken(); ?>">
                                     <div class="row">
                                         <div class="col-md-4">
                                             <label for="make" class="form-label">Make</label>
                                             <input type="text" class="form-control" id="make" name="make"
-                                                   value="<?php echo is_array($filters['make']) ? '' : $filters['make']; ?>">
+                                                   value="<?php echo sanitizeInput($filters['make']); ?>">
                                         </div>
                                         <div class="col-md-4">
                                             <label for="model" class="form-label">Model</label>
                                             <input type="text" class="form-control" id="model" name="model"
-                                                   value="<?php echo is_array($filters['model']) ? '' : $filters['model']; ?>">
+                                                   value="<?php echo sanitizeInput($filters['model']); ?>">
                                         </div>
                                         <div class="col-md-4">
                                             <label for="serial_number" class="form-label">Serial Number</label>
                                             <input type="text" class="form-control" id="serial_number" name="serial_number"
-                                                   value="<?php echo is_array($filters['serial_number']) ? '' : $filters['serial_number']; ?>">
+                                                   value="<?php echo sanitizeInput($filters['serial_number']); ?>">
+                                        </div>
+                                    </div>
+                                    <div class="row mt-3">
+                                        <div class="col-md-3">
+                                            <label for="asset_tag" class="form-label">Asset Tag</label>
+                                            <input type="text" class="form-control" id="asset_tag" name="asset_tag"
+                                                   value="<?php echo sanitizeInput($filters['asset_tag']); ?>">
+                                        </div>
+                                        <div class="col-md-3">
+                                            <label for="warranty_status" class="form-label">Warranty</label>
+                                            <select class="form-select" id="warranty_status" name="warranty_status">
+                                                <?php foreach ($warrantyOptions as $value => $label): ?>
+                                                    <option value="<?php echo $value; ?>" <?php echo $filters['warranty_status'] === $value ? 'selected' : ''; ?>><?php echo $label; ?></option>
+                                                <?php endforeach; ?>
+                                            </select>
                                         </div>
                                     </div>
                                     <div class="row mt-3">
                                         <div class="col-md-4">
                                             <label for="property_number" class="form-label">Property Number</label>
                                             <input type="text" class="form-control" id="property_number" name="property_number"
-                                                   value="<?php echo is_array($filters['property_number']) ? '' : $filters['property_number']; ?>">
+                                                   value="<?php echo sanitizeInput($filters['property_number']); ?>">
                                         </div>
                                         <div class="col-md-4">
                                             <label for="use_case" class="form-label">Use Case</label>
@@ -208,7 +229,7 @@ $previewItems = $previewData['items'];
                                         <div class="col-md-3">
                                             <label for="assigned_to" class="form-label">Assigned To</label>
                                             <input type="text" class="form-control" id="assigned_to" name="assigned_to"
-                                                   value="<?php echo is_array($filters['assigned_to']) ? '' : $filters['assigned_to']; ?>">
+                                                   value="<?php echo sanitizeInput($filters['assigned_to']); ?>">
                                         </div>
                                         <div class="col-md-3">
                                             <label class="form-label">&nbsp;</label>
@@ -216,7 +237,7 @@ $previewItems = $previewData['items'];
                                                 <button type="submit" class="btn btn-primary">
                                                     <i class="bi bi-search"></i> Preview
                                                 </button>
-                                                <button type="button" class="btn btn-success" onclick="downloadCsv()">
+                                                <button type="submit" name="download" value="1" class="btn btn-success">
                                                     <i class="bi bi-download"></i> Download CSV
                                                 </button>
                                             </div>
@@ -283,6 +304,7 @@ $previewItems = $previewData['items'];
                                             <th>Model</th>
                                             <th>Serial Number</th>
                                             <th>Property Number</th>
+                                            <th>Warranty End Date</th>
                                             <th>Use Case</th>
                                             <th>Base Site</th>
                                             <th>Location</th>
@@ -296,6 +318,7 @@ $previewItems = $previewData['items'];
                                                 <td><?php echo sanitizeInput($item['model']); ?></td>
                                                 <td><?php echo sanitizeInput($item['serial_number']); ?></td>
                                                 <td><?php echo sanitizeInput($item['property_number']); ?></td>
+                                                <td><?php echo sanitizeInput($item['warranty_end_date'] ?? '-'); ?></td>
                                                 <td><?php echo sanitizeInput($item['use_case']); ?></td>
                                                 <td><?php echo sanitizeInput($item['site'] ?? '-'); ?></td>
                                                 <td><?php echo sanitizeInput($item['location_name']); ?></td>
@@ -373,36 +396,5 @@ $previewItems = $previewData['items'];
     </div>
     
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.1.3/dist/js/bootstrap.bundle.min.js"></script>
-    <script>
-        function downloadCsv() {
-            // Validate that there are items to export
-            <?php if (empty($previewItems)): ?>
-                alert('No items match the current filter criteria. Nothing to export.');
-                return;
-            <?php endif; ?>
-            
-            // Add CSRF token and download parameter
-            const form = document.getElementById('exportForm');
-            const csrfInput = document.createElement('input');
-            csrfInput.type = 'hidden';
-            csrfInput.name = 'csrf_token';
-            csrfInput.value = '<?php echo generateCSRFToken(); ?>';
-            
-            const downloadInput = document.createElement('input');
-            downloadInput.type = 'hidden';
-            downloadInput.name = 'download';
-            downloadInput.value = '1';
-            
-            form.appendChild(csrfInput);
-            form.appendChild(downloadInput);
-            
-            // Submit form
-            form.submit();
-            
-            // Remove the added inputs
-            form.removeChild(csrfInput);
-            form.removeChild(downloadInput);
-        }
-    </script>
 </body>
 </html>

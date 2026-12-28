@@ -50,6 +50,8 @@ A web-based IT asset inventory application built with PHP, MariaDB, and Bootstra
 
 ### Search and Dashboard
 - Filter inventory by make, model, serial number, property number, Use Case, Base Site, Location, status, and assignee.
+- Filter by warranty status, including warranties expiring within 30 days or already expired. The dashboard's warranty card links to active items whose warranties have expired or expire within 30 days.
+- Export the current inventory search filters to CSV, including all matching pages.
 - View dashboard counts, charts, and recent inventory items.
 - Record inventory and account changes in the audit log.
 

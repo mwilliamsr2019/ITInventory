@@ -640,6 +640,19 @@ class Inventory {
         }
         
         // Date-based filters
+        $warrantyStatus = $filters['warranty_status'] ?? '';
+        if ($warrantyStatus === 'due') {
+            $conditions[] = "i.warranty_end_date <= DATE_ADD(CURDATE(), INTERVAL 30 DAY)";
+        } elseif ($warrantyStatus === 'expiring') {
+            $conditions[] = "i.warranty_end_date BETWEEN CURDATE() AND DATE_ADD(CURDATE(), INTERVAL 30 DAY)";
+        } elseif ($warrantyStatus === 'expired') {
+            $conditions[] = "i.warranty_end_date < CURDATE()";
+        } elseif ($warrantyStatus === 'covered') {
+            $conditions[] = "i.warranty_end_date >= CURDATE()";
+        } elseif ($warrantyStatus === 'unknown') {
+            $conditions[] = "i.warranty_end_date IS NULL";
+        }
+
         if (!empty($filters['warranty_expiring'])) {
             $days = (int)$filters['warranty_expiring'];
             $conditions[] = "i.warranty_end_date IS NOT NULL AND i.warranty_end_date <= DATE_ADD(CURDATE(), INTERVAL $days DAY)";
@@ -688,56 +701,8 @@ class Inventory {
         $whereConditions = [];
         $params = [];
         
-        // Build WHERE conditions (same as searchItems)
-        if (!empty($filters['make'])) {
-            $whereConditions[] = "i.make LIKE ?";
-            $params[] = '%' . $filters['make'] . '%';
-        }
-        
-        if (!empty($filters['model'])) {
-            $whereConditions[] = "i.model LIKE ?";
-            $params[] = '%' . $filters['model'] . '%';
-        }
-        
-        if (!empty($filters['serial_number'])) {
-            $whereConditions[] = "i.serial_number LIKE ?";
-            $params[] = '%' . $filters['serial_number'] . '%';
-        }
-        
-        if (!empty($filters['property_number'])) {
-            $whereConditions[] = "i.property_number LIKE ?";
-            $params[] = '%' . $filters['property_number'] . '%';
-        }
-
-        if (!empty($filters['asset_tag'])) {
-            $whereConditions[] = "i.asset_tag LIKE ?";
-            $params[] = '%' . $filters['asset_tag'] . '%';
-        }
-        
-        if (!empty($filters['use_case'])) {
-            $whereConditions[] = "i.use_case = ?";
-            $params[] = $filters['use_case'];
-        }
-
-        if (!empty($filters['site'])) {
-            $whereConditions[] = "i.site = ?";
-            $params[] = $filters['site'];
-        }
-        
-        if (!empty($filters['location_id'])) {
-            $whereConditions[] = "i.location_id = ?";
-            $params[] = $filters['location_id'];
-        }
-        
-        if (isset($filters['on_site'])) {
-            $whereConditions[] = "i.on_site = ?";
-            $params[] = $filters['on_site'];
-        }
-        
-        if (!empty($filters['status'])) {
-            $whereConditions[] = "i.status = ?";
-            $params[] = $filters['status'];
-        }
+        $joins = [];
+        $this->buildSearchConditions($filters, $whereConditions, $params, $joins);
         
         $whereClause = !empty($whereConditions) ? 'WHERE ' . implode(' AND ', $whereConditions) : '';
         

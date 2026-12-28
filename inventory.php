@@ -14,17 +14,27 @@ $inventory = new Inventory();
 
 // Get filter parameters
 $filters = [
-    'make' => sanitizeInput($_GET['make'] ?? ''),
-    'model' => sanitizeInput($_GET['model'] ?? ''),
-    'serial_number' => sanitizeInput($_GET['serial_number'] ?? ''),
-    'property_number' => sanitizeInput($_GET['property_number'] ?? ''),
-    'asset_tag' => sanitizeInput($_GET['asset_tag'] ?? ''),
-    'use_case' => sanitizeInput($_GET['use_case'] ?? ''),
-    'site' => is_string($_GET['site'] ?? null) ? sanitizeInput($_GET['site']) : '',
-    'location_id' => sanitizeInput($_GET['location_id'] ?? ''),
-    'status' => sanitizeInput($_GET['status'] ?? ''),
-    'assigned_to' => sanitizeInput($_GET['assigned_to'] ?? '')
+    'make' => $_GET['make'] ?? '',
+    'model' => $_GET['model'] ?? '',
+    'serial_number' => $_GET['serial_number'] ?? '',
+    'property_number' => $_GET['property_number'] ?? '',
+    'asset_tag' => $_GET['asset_tag'] ?? '',
+    'use_case' => $_GET['use_case'] ?? '',
+    'site' => $_GET['site'] ?? '',
+    'location_id' => $_GET['location_id'] ?? '',
+    'status' => $_GET['status'] ?? '',
+    'assigned_to' => $_GET['assigned_to'] ?? '',
+    'warranty_status' => is_string($_GET['warranty_status'] ?? null) ? $_GET['warranty_status'] : ''
 ];
+foreach ($filters as $key => $value) {
+    if (!is_string($value)) {
+        $filters[$key] = '';
+    }
+}
+$warrantyOptions = ['' => 'All Warranties', 'due' => 'Expired or Expiring Within 30 Days', 'expiring' => 'Expiring Within 30 Days', 'expired' => 'Out of Warranty', 'covered' => 'In Warranty', 'unknown' => 'No Warranty Date'];
+if (!array_key_exists($filters['warranty_status'], $warrantyOptions)) {
+    $filters['warranty_status'] = '';
+}
 
 // Get current page
 $page = max(1, (int)($_GET['page'] ?? 1));
@@ -75,7 +85,7 @@ $sites = $inventory->getSites();
                         </div>
                         <?php endif; ?>
                         <div class="btn-group me-2">
-                            <a href="export.php" class="btn btn-sm btn-outline-secondary">
+                            <a href="export.php?<?php echo htmlspecialchars(http_build_query($filters), ENT_QUOTES, 'UTF-8'); ?>" class="btn btn-sm btn-outline-secondary">
                                 <i class="bi bi-download"></i> Export
                             </a>
                         </div>
@@ -187,6 +197,14 @@ $sites = $inventory->getSites();
                                         <?php endforeach; ?>
                                     </select>
                                 </div>
+                                <div class="col-md-3">
+                                    <label for="warranty_status" class="form-label">Warranty</label>
+                                    <select class="form-select" id="warranty_status" name="warranty_status">
+                                        <?php foreach ($warrantyOptions as $value => $label): ?>
+                                            <option value="<?php echo $value; ?>" <?php echo $filters['warranty_status'] === $value ? 'selected' : ''; ?>><?php echo $label; ?></option>
+                                        <?php endforeach; ?>
+                                    </select>
+                                </div>
                             </div>
                             <div class="row mt-3">
                                 <div class="col-md-12">
@@ -218,6 +236,7 @@ $sites = $inventory->getSites();
                                         <th>Serial Number</th>
                                         <th>Property Number</th>
                                         <th>Asset Tag</th>
+                                        <th>Warranty End Date</th>
                                         <th>Use Case</th>
                                         <th>Base Site</th>
                                         <th>Location</th>
@@ -230,7 +249,7 @@ $sites = $inventory->getSites();
                                 <tbody>
                                     <?php if (empty($items)): ?>
                                         <tr>
-                                            <td colspan="13" class="text-center text-muted">No items found</td>
+                                            <td colspan="14" class="text-center text-muted">No items found</td>
                                         </tr>
                                     <?php else: ?>
                                         <?php foreach ($items as $item): ?>
@@ -241,6 +260,7 @@ $sites = $inventory->getSites();
                                                 <td><?php echo sanitizeInput($item['serial_number']); ?></td>
                                                 <td><?php echo sanitizeInput($item['property_number']); ?></td>
                                                 <td><?php echo sanitizeInput($item['asset_tag'] ?? ''); ?></td>
+                                                <td><?php echo sanitizeInput($item['warranty_end_date'] ?? '-'); ?></td>
                                                 <td><?php echo sanitizeInput($item['use_case']); ?></td>
                                                 <td><?php echo sanitizeInput($item['site'] ?? '-'); ?></td>
                                                 <td><?php echo sanitizeInput($item['location_name']); ?></td>
