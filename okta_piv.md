@@ -18,7 +18,7 @@ Only active application accounts created by an administrator with **Okta OIDC** 
 3. Add the exact sign-in redirect URI, for example:
 
    ```text
-   https://utest.ricernet.com/inventory/okta_callback.php
+   https://utest.example.com/inventory/okta_callback.php
    ```
 
 4. Assign only the users or groups authorized to use IT Inventory.
