@@ -205,10 +205,6 @@ Create `/etc/apache2/sites-available/it-inventory.conf`:
     Header always set X-XSS-Protection "1; mode=block"
     Header always set Content-Security-Policy "default-src 'self'; script-src 'self' 'unsafe-inline' cdn.jsdelivr.net; style-src 'self' 'unsafe-inline' cdn.jsdelivr.net; font-src 'self' cdn.jsdelivr.net;"
     
-    # Hide server information
-    ServerTokens Prod
-    ServerSignature Off
-    
     # Directory settings
     <Directory /var/www/it-inventory>
         Options -Indexes +FollowSymLinks
