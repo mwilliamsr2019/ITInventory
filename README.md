@@ -110,23 +110,36 @@ docker compose down -v
 
 ### Native Server Installation (Non-Docker)
 
-The following steps are for installing directly on a server with Apache or Nginx and MariaDB. For a containerized installation, use the Docker Quick Start above.
+The following steps are for **Ubuntu Server 24.04 LTS with Apache, PHP 8.3, and MariaDB**. The commands install the application under `/var/www/it-inventory` and use Apache's `www-data` account. For a containerized installation, use the Docker Quick Start above.
 
-### 1. Clone the Repository
+### 1. Install Ubuntu packages
+The commands below use Apache. If you prefer Nginx, replace `apache2 libapache2-mod-php8.3` with `nginx php8.3-fpm` in the package command and replace `apache2` with `nginx` in the `systemctl` command; do not run both web servers on port 80.
+
 ```bash
-git clone https://github.com/mwilliamsr2019/ITInventory.git
-cd ITInventory
-composer install --no-dev --optimize-autoloader
-
-# Set proper ownership (replace www-data with your web server user)
-sudo chown -R www-data:www-data .
+sudo apt update
+sudo apt install -y apache2 mariadb-server git unzip curl composer \
+    php8.3 libapache2-mod-php8.3 php8.3-mysql php8.3-curl \
+    php8.3-ldap php8.3-mbstring php8.3-xml php8.3-zip
+sudo systemctl enable --now apache2 mariadb
 ```
 
-### 🗄️ 2. Database Setup
+PHP 8.3 includes the required `session`, `fileinfo`, `openssl`, and `sodium` functionality. If `apt` cannot find the `php8.3-*` packages, use an Ubuntu release or an approved PHP repository that provides PHP 8.3; do not substitute an older PHP version.
+
+### 2. Download the Repository
+```bash
+sudo mkdir -p /var/www/it-inventory
+sudo chown "$USER":www-data /var/www/it-inventory
+git clone https://github.com/mwilliamsr2019/ITInventory.git /var/www/it-inventory
+cd /var/www/it-inventory
+composer install --no-dev --optimize-autoloader
+sudo chown -R www-data:www-data /var/www/it-inventory
+```
+
+### 3. Set Up the Database
 
 #### Create Database and User
 ```bash
-sudo mysql -u root -p <<'SQL'
+sudo mariadb <<'SQL'
 CREATE DATABASE it_inventory CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
 CREATE USER 'inventory_user'@'localhost' IDENTIFIED BY 'replace_with_a_strong_password';
 GRANT SELECT, INSERT, UPDATE, DELETE, CREATE, ALTER, INDEX ON it_inventory.* TO 'inventory_user'@'localhost';
@@ -140,13 +153,11 @@ PHP does not load `.env` files automatically. Keep the database credentials outs
 
 ```bash
 sudo install -d -o root -g www-data -m 750 /etc/it-inventory
-sudo touch /etc/it-inventory/it-inventory.env
-sudo chown root:www-data /etc/it-inventory/it-inventory.env
-sudo chmod 640 /etc/it-inventory/it-inventory.env
+sudo install -o root -g www-data -m 640 /dev/null /etc/it-inventory/it-inventory.env
 sudoedit /etc/it-inventory/it-inventory.env
 ```
 
-Add the following settings, replacing the password with the same value used when creating the MariaDB user. Set `SESSION_COOKIE_SECURE=true` when the site is served over HTTPS.
+Add the following settings, replacing the password with the same value used when creating the MariaDB user. Use `SESSION_COOKIE_SECURE=false` until HTTPS is enabled.
 
 ```ini
 DB_HOST=localhost
@@ -154,36 +165,34 @@ DB_NAME=it_inventory
 DB_USER=inventory_user
 DB_PASS="replace_with_the_same_strong_password"
 DB_CHARSET=utf8mb4
-SESSION_COOKIE_SECURE=true
-# Generate with: php -r 'echo base64_encode(random_bytes(32)), PHP_EOL;'
-OKTA_ENCRYPTION_KEY=
+SESSION_COOKIE_SECURE=false
 ```
 
 `config/database.php` loads this file automatically if it exists, while allowing process environment variables to take precedence. `ITINVENTORY_ENV_FILE` can override the file path. The Apache/PHP-FPM account must be able to read the file; on Debian/Ubuntu this is commonly `www-data`.
-Set `OKTA_ENCRYPTION_KEY` before saving an Okta client secret through **User Management > Okta Settings**. Back up this key separately; losing it prevents decrypting the saved secret.
+Optional `LDAP_ENCRYPTION_KEY` and `OKTA_ENCRYPTION_KEY` values are required before saving directory bind credentials or an Okta client secret. Generate each key once with `php -r 'echo base64_encode(random_bytes(32)), PHP_EOL;'`, store it in this file, and back it up separately. Losing an encryption key prevents decrypting the corresponding saved secret.
 
 #### Import Database Schema
 ```bash
 # Import the database schema
-mysql -u inventory_user -p it_inventory < sql/schema.sql
+mysql -u inventory_user -p it_inventory < /var/www/it-inventory/sql/schema.sql
 
 # Verify installation
 mysql -u inventory_user -p it_inventory -e "SHOW TABLES;"
 ```
 
-### 3. Configuration
+### 4. Application Configuration
 
 The repository includes `config/database.php`, which reads `DB_HOST`, `DB_NAME`, `DB_USER`, `DB_PASS`, `DB_CHARSET`, and optional authentication settings from the PHP process environment or the protected native environment file. Docker Compose reads its variables from the project `.env` file and passes them to the application container.
 
-Set `LDAP_ENCRYPTION_KEY` in the PHP process environment before saving directory bind credentials. See [LDAP and Directory Authentication](#ldap-and-directory-authentication).
+Set `LDAP_ENCRYPTION_KEY` in the protected environment file before saving directory bind credentials. See [LDAP and Directory Authentication](#ldap-and-directory-authentication).
 
-After importing `sql/schema.sql` and configuring database access, provision the first administrator from the application directory with `sudo -u www-data php ./setup.php` (replace `www-data` with the PHP service account on your server). The command is CLI-only, prompts for account details and a strong password, and refuses to create another administrator when an active one already exists. Existing installations should rotate any password that may have used the former shipped default before exposing the application.
+After importing `sql/schema.sql` and configuring database access, provision the first administrator from the application directory with `sudo -u www-data php /var/www/it-inventory/setup.php`. The command is CLI-only, prompts for account details and a strong password, and refuses to create another administrator when an active one already exists. Existing installations should rotate any password that may have used the former shipped default before exposing the application.
 
 For Okta single sign-on and PIV enforcement, follow [Okta and PIV Authentication](okta_piv.md). Okta requires the existing database to be migrated before using the new authentication type.
 
-### 🌐 4. Web Server Configuration
+### 5. Web Server Configuration
 
-#### Apache Configuration
+#### Apache Configuration (the procedure above installs mod_php)
 Create `/etc/apache2/sites-available/it-inventory.conf`:
 ```apache
 <VirtualHost *:80>
@@ -230,11 +239,19 @@ Create `/etc/apache2/sites-available/it-inventory.conf`:
 Enable the site and required modules:
 ```bash
 sudo a2ensite it-inventory
-sudo a2enmod rewrite headers
+sudo a2enmod headers
+sudo apache2ctl configtest
 sudo systemctl reload apache2
 ```
 
 #### Nginx Configuration
+If you choose Nginx instead, install PHP-FPM and use the PHP-FPM socket shown below. Do not install or enable Apache at the same time unless you configure different listen ports.
+
+```bash
+sudo apt install -y nginx php8.3-fpm
+sudo systemctl enable --now nginx php8.3-fpm
+```
+
 Create `/etc/nginx/sites-available/it-inventory`:
 ```nginx
 server {
@@ -272,7 +289,7 @@ server {
     
     # PHP processing
     location ~ \.php$ {
-        fastcgi_pass unix:/var/run/php/php8.3-fpm.sock;
+        fastcgi_pass unix:/run/php/php8.3-fpm.sock;
         fastcgi_index index.php;
         fastcgi_param SCRIPT_FILENAME $document_root$fastcgi_script_name;
         include fastcgi_params;
@@ -306,11 +323,11 @@ sudo nginx -t
 sudo systemctl reload nginx
 ```
 
-### 🔒 5. File Permissions and Security
+### 6. File Permissions and Security
 
 #### Set Secure File Permissions
 ```bash
-# Set ownership (replace www-data with your web server user)
+# Keep the application readable by the web server
 sudo chown -R www-data:www-data /var/www/it-inventory
 
 # Set directory permissions
@@ -319,39 +336,24 @@ find /var/www/it-inventory -type d -exec chmod 755 {} \;
 # Set file permissions
 find /var/www/it-inventory -type f -exec chmod 644 {} \;
 
-# Make setup script executable (only during installation)
-chmod +x /var/www/it-inventory/setup.php
+# The application does not need a writable uploads directory. CSV and branding
+# uploads use PHP temporary storage; branding images are stored in MariaDB.
 
-# Secure configuration files
-chmod 600 /var/www/it-inventory/config/database.php
-
-# Create upload directory with proper permissions
-mkdir -p /var/www/it-inventory/uploads
-chown www-data:www-data /var/www/it-inventory/uploads
-chmod 755 /var/www/it-inventory/uploads
 ```
 
-#### Remove Installation Files (After Setup)
-```bash
-# Remove setup files after successful installation
-rm /var/www/it-inventory/setup.php
-rm -rf /var/www/it-inventory/sql/
+The first administrator is provisioned in step 4. Do not delete `setup.php` or `sql/`; future upgrades may need the migration files. The Apache and Nginx examples above deny direct access to SQL, Markdown, text, log, and dot files.
 
-# Remove this README from web-accessible directory
-mv /var/www/it-inventory/README.md /var/www/it-inventory-README.md
-```
-
-### 🔐 6. SSL/TLS Configuration (Production)
+### 7. SSL/TLS Configuration (Production)
 
 #### Using Let's Encrypt (Recommended)
 ```bash
-# Install Certbot
-sudo apt install certbot python3-certbot-apache  # For Apache
-sudo apt install certbot python3-certbot-nginx   # For Nginx
+# Install Certbot (choose the plugin for the web server in use)
+sudo apt install -y certbot python3-certbot-apache  # For Apache
+# sudo apt install -y certbot python3-certbot-nginx # For Nginx
 
 # Obtain SSL certificate
 sudo certbot --apache -d inventory.yourdomain.com  # For Apache
-sudo certbot --nginx -d inventory.yourdomain.com   # For Nginx
+# sudo certbot --nginx -d inventory.yourdomain.com # For Nginx
 
 # Auto-renewal is configured automatically
 ```
@@ -360,6 +362,8 @@ sudo certbot --nginx -d inventory.yourdomain.com   # For Nginx
 Update your web server configuration to include SSL settings and redirect HTTP to HTTPS.
 
 The included Compose stack serves HTTP only and binds its application port to `127.0.0.1`. For production, keep that port private, place the application behind a TLS-terminating reverse proxy, redirect public HTTP traffic to HTTPS, and set `SESSION_COOKIE_SECURE=true` in the application environment. The application emits HSTS only when HTTPS is detected or this setting is enabled; configure HSTS on the public TLS endpoint only.
+
+After HTTPS is working, set `SESSION_COOKIE_SECURE=true` in `/etc/it-inventory/it-inventory.env` and reload the web server.
 
 ## Usage Guide
 
@@ -855,12 +859,11 @@ ORDER BY timestamp DESC LIMIT 10;
 # Check PHP upload settings
 php -i | grep -E "upload_max_filesize|post_max_size|max_file_uploads"
 
-# Check file permissions
-ls -la uploads/
-ls -la tmp/
+# Check available temporary storage
+df -h /tmp
 
-# Monitor upload directory
-sudo tail -f /var/log/apache2/error.log | grep -i upload
+# Monitor the application error log (Apache example)
+sudo tail -f /var/log/apache2/it-inventory-error.log | grep -i upload
 ```
 
 **Solutions**:
