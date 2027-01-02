@@ -322,7 +322,48 @@ sudo systemctl reload nginx
 
 ### 6. File Permissions and Security
 
+Production deployments should contain only the files needed to run the application. Use this chart as a guide:
+
+| Path | Production action |
+| --- | --- |
+| `/etc/it-inventory/it-inventory.env` | Keep outside the document root; `root:www-data`, mode `640` |
+| `.env` | Do not keep in the native document root. For Docker, keep it mode `600` and deny HTTP access |
+| `.env.example` | Contains no secrets; remove from release packages or deny HTTP access |
+| `.git/`, `.vscode/` | Remove from production release packages |
+| `tests/`, `test.php` | Remove from production or deny HTTP access |
+| `Dockerfile`, `compose.yaml` | Remove from native production deployments or deny HTTP access |
+| `setup.php` | Keep for CLI provisioning and upgrades; it refuses web execution |
+| `sql/` | Keep for migrations and backups; deny direct HTTP access |
+| `config/`, `includes/`, `classes/` | Keep, but do not make writable by Apache or Nginx |
+| `vendor/` | Required at runtime; keep readable but not writable |
+
+#### Harden an Existing Native Installation
+
+Back up the application and database before changing files. If the server is updated from Git, do not remove `.git`; deny it from HTTP instead. If the server is updated by copying release packages, remove Git metadata and development files:
+
+```bash
+# Optional for release-package deployments only; this prevents future `git pull`
+sudo rm -rf /var/www/it-inventory/.git
+
+# Remove editor metadata and development/test files
+sudo rm -rf /var/www/it-inventory/.vscode
+sudo rm -rf /var/www/it-inventory/tests
+sudo rm -f /var/www/it-inventory/test.php
+
+# Remove container-only files from a native deployment
+sudo rm -f /var/www/it-inventory/Dockerfile
+sudo rm -f /var/www/it-inventory/compose.yaml
+
+# Optional: remove the non-secret template from a production release
+sudo rm -f /var/www/it-inventory/.env.example
+```
+
+Do **not** remove `setup.php` or `sql/` unless you have an external, versioned copy and a documented upgrade process. `setup.php` is CLI-only, and `sql/` contains migration files needed by future upgrades.
+
 #### Set Secure File Permissions
+
+Make the application owned by root and readable by the web-server group. The application does not need a writable uploads directory; CSV and branding uploads use PHP temporary storage, and branding images are stored in MariaDB.
+
 ```bash
 # Keep the application owned by root and readable by the web server group
 sudo chown -R root:www-data /var/www/it-inventory
@@ -333,8 +374,6 @@ sudo find /var/www/it-inventory -type d -exec chmod 750 {} \;
 # Allow file reads, but no web-server writes
 sudo find /var/www/it-inventory -type f -exec chmod 640 {} \;
 
-# The application does not need a writable uploads directory. CSV and branding
-# uploads use PHP temporary storage; branding images are stored in MariaDB.
 ```
 
 For native installations, keep the environment file outside the document root:
@@ -344,9 +383,36 @@ sudo chown root:www-data /etc/it-inventory/it-inventory.env
 sudo chmod 640 /etc/it-inventory/it-inventory.env
 ```
 
-Do not deploy `.git/` or `.vscode/` to production. Remove or deny web access to development-only files and directories such as `tests/`, `test.php`, `Dockerfile`, and `compose.yaml`. The `.env.example` file contains no secrets, but should still be denied from HTTP access. Keep `setup.php` for CLI provisioning and upgrades; it refuses web execution. Keep `sql/` for migrations and backups, but deny direct HTTP access. Never make the application tree writable by Apache or Nginx.
+Never make the application tree writable by Apache or Nginx. Verify the result:
 
-The Apache and Nginx examples above deny direct access to SQL, Markdown, text, log, and dot files. Add equivalent rules for the development-only files if they remain in the document root.
+```bash
+sudo find /var/www/it-inventory -type d -printf '%M %u:%g %p\n' | head
+sudo find /var/www/it-inventory -type f -printf '%M %u:%g %p\n' | head
+```
+
+If development files remain in the document root, deny them in Apache:
+
+```apache
+<FilesMatch "^(Dockerfile|compose\.yaml|composer\.(json|lock)|test\.php|\.env.*)$">
+    Require all denied
+</FilesMatch>
+<Directory /var/www/it-inventory/tests>
+    Require all denied
+</Directory>
+<Directory /var/www/it-inventory/.git>
+    Require all denied
+</Directory>
+```
+
+The Apache and Nginx examples already deny direct access to SQL, Markdown, text, log, and dot files. Add equivalent rules for any development-only files that remain in the document root, then validate and reload the web server:
+
+```bash
+sudo apache2ctl configtest
+sudo systemctl reload apache2
+# Or for Nginx:
+# sudo nginx -t
+# sudo systemctl reload nginx
+```
 
 ### 7. SSL/TLS Configuration (Production)
 
