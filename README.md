@@ -512,39 +512,6 @@ Existing databases are upgraded automatically when the application database user
 Items entered before Base Site was added may show `-`; select the correct site when editing those records.
 Division is optional and appears as unassigned on the dashboard when not set. Existing databases are updated automatically when the application database user has `ALTER` permission; otherwise, an administrator must apply `sql/migrations/2026-12-20-add-division.sql` before deploying this version.
 
-#### Bulk Import Best Practices
-```csv
-# Prepare your CSV with these exact headers:
-Make,Model,Serial Number,Property Number,Warranty End Date,Use Case,Base Site,Division,Location,On Site,Description,Assigned To,Purchase Date,Purchase Cost,Vendor,Status
-
-# Example row:
-Dell,OptiPlex 7090,ABC123456789,PROP-001234,2027-12-31,Desktop,Gaithersburg,771,Main Office,Yes,Standard desktop computer,John Doe,2023-01-15,899.99,Dell Technologies,active
-```
-
-### 📊 Importing CSV Data
-
-#### Pre-Import Validation
-1. **Download Sample**: Get the latest CSV template from the import page
-2. **Data Preparation**:
-   - Ensure all required fields are populated
-   - Validate date formats (YYYY-MM-DD)
-   - Check for duplicate serial/property numbers in your data
-   - Verify location names exist in the system
-3. **File Size**: Maximum 10MB or 10,000 rows per import
-
-#### Import Process
-1. **Navigate**: Open **Import CSV** from the sidebar
-2. **Upload**: Select your prepared CSV file
-3. **Import**: Click **Import CSV** to process the file
-4. **Results**: Review the import result and any row-level errors
-5. **Audit**: Imported records are recorded as inventory insert events in the audit log
-
-#### Common Import Issues
-- **Duplicate Detection**: System prevents duplicate serial/property numbers
-- **Invalid Dates**: Ensure YYYY-MM-DD format for all date fields
-- **New Locations**: Location names not already in the system are created during import
-- **File Encoding**: Use UTF-8 encoding for special characters
-
 ### 👥 User Management (Admin Only)
 
 #### Creating Users
@@ -730,19 +697,25 @@ The API accepts a JSON object containing `manufacturer`, `type`, `serial_number`
 
 ### CSV Import & Export Format
 
+Use CSV import to add inventory in bulk. Use export to create filtered reports or backups. Exported CSV files use compatible import columns, so they can be imported into another or empty installation; importing them into the same database will reject rows whose serial numbers, property numbers, or asset tags already exist. The export-only `created_at` column is ignored during import.
+
+Use the exact header names shown below. Headers are case-sensitive for display-name columns, and spaces must remain spaces; do not replace them with URL-encoded `+` characters. Put one inventory item on each row and quote any value containing a comma.
+
 #### Required Fields
 - Make
 - Model
-- Serial Number or Asset Tag
+- Serial Number or Asset Tag (at least one; both may be supplied)
 - Use Case (must be: Desktop, Laptop, Server, Network Equipment, Storage System, Development)
 - Base Site (Gaithersburg, Boulder, or NCOE)
 - Location
 
 #### Optional Fields
 - Property Number
+- Asset Tag
+- Division (771, 775, or 776)
 - Warranty End Date (YYYY-MM-DD format)
 - Excess Date (YYYY-MM-DD format)
-- On Site (Yes/No)
+- On Site (`Yes`/`No`; exported `1`/`0` values are also accepted)
 - Description
 - Assigned To
 - Purchase Date (YYYY-MM-DD format)
@@ -752,16 +725,26 @@ The API accepts a JSON object containing `manufacturer`, `type`, `serial_number`
 
 #### Sample CSV
 ```csv
-Make,Model,Serial Number,Property Number,Warranty End Date,Excess Date,Use Case,Base Site,Location,On Site,Description,Assigned To,Purchase Date,Purchase Cost,Vendor,Status
-Dell,OptiPlex 7090,ABC123456789,PROP-001234,2027-12-31,,Desktop,Gaithersburg,Main Office,Yes,Standard desktop computer,John Doe,2023-01-15,899.99,Dell Technologies,active
-HP,ProBook 450,XYZ987654321,PROP-001235,2027-06-30,,Laptop,Boulder,Remote Office 1,No,Standard laptop,Jane Smith,2023-03-20,1299.99,HP Inc,active
+Make,Model,Serial Number,Property Number,Asset Tag,Warranty End Date,Excess Date,Use Case,Base Site,Division,Location,On Site,Description,Assigned To,Purchase Date,Purchase Cost,Vendor,Status
+Dell,OptiPlex 7090,ABC123456789,PROP-001234,ASSET-001,2027-12-31,,Desktop,Gaithersburg,771,Main Office,Yes,Standard desktop computer,John Doe,2023-01-15,899.99,Dell Technologies,active
+HP,ProBook 450,XYZ987654321,PROP-001235,ASSET-002,2027-06-30,,Laptop,Boulder,775,Remote Office,No,Standard laptop,Jane Smith,2023-03-20,1299.99,HP Inc,active
 ```
+
+#### Import Workflow
+
+1. Download the current CSV template from **Import CSV**, or create a file using the headers and sample above.
+2. Use UTF-8 encoding, one inventory item per row, and valid `YYYY-MM-DD` dates.
+3. Check required fields and duplicate serial numbers, property numbers, and asset tags before uploading. Locations that do not exist are created during import.
+4. Open **Import CSV** from the sidebar, select the file, and click **Import CSV**.
+5. Review the result and any row-level errors. Successful imports are recorded as inventory insert events in the audit log.
+
+Each import is limited to 10 MB and 10,000 rows. Rows with duplicate identifiers, invalid dates, invalid use cases or sites, or missing required fields are rejected while other valid rows may still be imported.
 
 ## Login Branding
 
-Administrators can set optional login banner text and upload or remove a branding image under **Administration > Login Branding**. Images must be PNG, JPEG, GIF, or WebP, at most 1 MB, 4096 pixels per side, and 10 megapixels. Text is displayed as plain text above the sign-in form.
+Administrators can customize the sign-in page under **Administration > Login Branding**. The optional login banner is plain text displayed above the sign-in form; leave it empty to hide the banner. Banner text must be valid UTF-8 and may contain from 0 to 4,000 characters.
 
-Branding images are stored in MariaDB; the application does not need a branding upload directory or write access to the application tree.
+The optional branding image must be PNG, JPEG, GIF, or WebP. There is no minimum image size, but the maximum is 1 MB, 4,096 pixels per side, and 10 megapixels. Images are stored in MariaDB; the application does not need a branding upload directory or write access to the application tree.
 
 ## Inventory Locations
 
