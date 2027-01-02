@@ -547,68 +547,123 @@ HP,ProBook 450,XYZ987654321,PROP-001235,2027-06-30,,Laptop,Boulder,Remote Office
 
 ### Device ingestion API and agent
 
-The agent runs [Asset_Gather](https://github.com/mwilliamsr2019/Asset_Gather) on a remote Linux device and sends its `chassis.json` data to `POST /api/ingest.php`. Asset Tag is distinct from Property Number. Serial Number and Asset Tag are each unique when present; at least one usable identifier is required. Common firmware placeholders such as `Not Specified` are ignored.
+The agent runs [Asset_Gather](https://github.com/mwilliamsr2019/Asset_Gather) on a remote Linux device and sends its `chassis.json` data to the inventory API. Asset Tag is distinct from Property Number. Serial Number and Asset Tag are each unique when present; at least one usable identifier is required.
 
-### Server setup
+### Configure the server
 
-1. Back up the database. For an **existing installation**, apply `sql/migrations/2026-12-27-add-asset-ingestion.sql` once using a database account with ALTER and UPDATE privileges. This adds the fields, makes missing serial/property numbers nullable, and changes existing `Gathersburg` sites to `Gaithersburg`. New installs already have the updated schema.
-2. Create or select an active application user to own ingestion audit records. Set `INGEST_API_USER_ID` to its numeric ID and `INGEST_API_TOKEN` to a dedicated random token of at least 32 characters. For example, generate a token using `openssl rand -hex 32`. Store it in the protected server environment file or Docker `.env`; do not commit it. The API is disabled until both settings are present. Set `INGEST_API_PUBLIC_URL` to the complete client-facing HTTPS URL; administrators can find it and reveal the token under **Administration > Inventory API**. Open that page only over HTTPS or a trusted local connection.
-3. For Docker, recreate the app with `docker compose --env-file .env up -d --build app`. For a native install, restart the web service after updating its protected environment file.
-4. Expose the endpoint **only through HTTPS** using a trusted reverse proxy and restrict network access to authorized devices. The app container itself listens on HTTP; protect the proxy-to-app connection and do not expose it directly. The token grants write access to this API to anyone possessing it. Use a dedicated audit user, restrict token access, and rotate the token on the server and agents if compromised.
+The API is disabled until all three server settings are configured:
 
-#### Optional Docker HTTPS proxy
+| Setting | Value |
+| --- | --- |
+| `INGEST_API_USER_ID` | Numeric ID of an active application user used for ingestion audit records |
+| `INGEST_API_TOKEN` | A random secret with at least 32 characters |
+| `INGEST_API_PUBLIC_URL` | The complete HTTPS URL that clients will call |
 
-The Compose `ingest-proxy` profile exposes only `/gather` and forwards it to the ingestion API. Place a certificate and private key in `.local/ingest-tls/cert.pem` and `.local/ingest-tls/key.pem`, respectively; the certificate must be valid for the address clients use. Protect the private key and directory, and never distribute the key. `.local/` is excluded from Git and Docker build contexts.
+#### Existing installations
 
-Set `INGEST_PROXY_BIND_IP` to the server's intended network interface in `.env` (the default is loopback only); `INGEST_PROXY_PORT` defaults to `28819`. Start the proxy with:
+Back up the database, then apply `sql/migrations/2026-12-27-add-asset-ingestion.sql` once using a database account with `ALTER` and `UPDATE` privileges. New installations already include this schema.
+
+Find an active user ID:
+
+```bash
+mysql -u inventory_user -p it_inventory \
+  -e "SELECT id, username, role FROM users WHERE is_active = 1;"
+```
+
+Use a dedicated service user when possible. Generate a token and keep it private:
+
+```bash
+openssl rand -hex 32
+```
+
+#### Native Apache or Nginx installation
+
+Edit the protected environment file created during installation:
+
+```bash
+sudoedit /etc/it-inventory/it-inventory.env
+```
+
+Add these settings, replacing the example values:
+
+```ini
+INGEST_API_USER_ID=123
+INGEST_API_TOKEN=replace-with-the-generated-token
+INGEST_API_PUBLIC_URL=https://website.example.com/api/ingest.php
+```
+
+Restart the web service so PHP loads the new values:
+
+```bash
+sudo systemctl restart apache2
+# Or, for Nginx/PHP-FPM:
+# sudo systemctl restart nginx php8.3-fpm
+```
+
+Sign in as an administrator and open **Administration > Inventory API**. The page should now show the configured API URL. Use **Reveal token** to copy the token for the client configuration.
+
+#### Docker installation
+
+Add the same settings to the project `.env` file:
+
+```ini
+INGEST_API_USER_ID=123
+INGEST_API_TOKEN=replace-with-the-generated-token
+INGEST_API_PUBLIC_URL=https://website.example.com/gather
+```
+
+Recreate the application:
+
+```bash
+docker compose --env-file .env up -d --build app
+```
+
+For Docker, the public URL must be an HTTPS reverse-proxy URL. The application container itself listens on HTTP and must not be exposed directly to the network. The optional `ingest-proxy` Compose profile can expose `/gather`; configure its certificate and private key under `.local/ingest-tls/` before enabling it:
 
 ```bash
 docker compose --env-file .env --profile ingest-proxy up -d ingest-proxy
 ```
 
-For a self-signed certificate, securely distribute **only** `cert.pem` to clients and verify its SHA-256 fingerprint through a separate trusted channel:
+### Configure the client
+
+Install Python 3 and `dmidecode`, then place `asset_gather.py` from Asset_Gather and `agents/asset_agent.py` from this repository in a root-controlled directory. Create a root-only configuration file:
 
 ```bash
-openssl x509 -in .local/ingest-tls/cert.pem -noout -fingerprint -sha256 -enddate
+sudo install -d -m 700 /root/it-inventory
+sudo install -m 700 asset_gather.py /root/it-inventory/asset_gather.py
+sudo install -m 700 agents/asset_agent.py /root/it-inventory/asset_agent.py
+sudo install -m 600 /dev/null /root/it-inventory/agent.env
+sudoedit /root/it-inventory/agent.env
 ```
 
-Configure clients with `--ca-file /secure/path/cert.pem` or `IT_INVENTORY_CA_FILE=/secure/path/cert.pem`; this verifies the server certificate and hostname/IP rather than disabling TLS verification. Replace the certificate before it expires and redistribute the new public certificate. A firewall or network access control should limit access to authorized devices.
-
-### Run the agent
-
-Install Python 3 and `dmidecode`, and obtain `asset_gather.py` from Asset_Gather and `agents/asset_agent.py` from this repository. Hardware collection normally needs root; keep both scripts in a trusted, root-controlled directory. To configure a client with scripts in `/root`, become root, then create and edit a private configuration file:
-
-```bash
-sudo -i
-umask 077
-touch /root/.it-inventory-agent.env
-chmod 600 /root/.it-inventory-agent.env
-nano /root/.it-inventory-agent.env
-```
-
-Enter the following, replacing the example URL and token with the values from **Administration > Inventory API**. The server calls the token `INGEST_API_TOKEN`; the client uses the same value as `IT_INVENTORY_API_TOKEN`. Adjust the collector path if needed.
+Enter the same URL and token configured on the server:
 
 ```sh
-IT_INVENTORY_COLLECTOR='/root/asset_gather.py'
-IT_INVENTORY_API_URL='https://inventory.example.com/gather'
-IT_INVENTORY_API_TOKEN='paste-the-token-here'
-IT_INVENTORY_CA_FILE='/root/certs/cert.pem'
+IT_INVENTORY_COLLECTOR='/root/it-inventory/asset_gather.py'
+IT_INVENTORY_API_URL='https://website.example.com/api/ingest.php'
+IT_INVENTORY_API_TOKEN='paste-the-server-token-here'
 ```
 
-`IT_INVENTORY_CA_FILE` is needed for a self-signed certificate; omit it if the server certificate is already trusted. Securely copy only the public certificate to the client and verify its fingerprint as described above. Protect the file: it contains a credential and is sourced as shell code, so only root or trusted administrators should be able to modify it. Do not put the token in shell history or share the file.
+For the Docker HTTPS proxy, use `https://website.example.com/gather` instead of `/api/ingest.php`. The client URL must match `INGEST_API_PUBLIC_URL` exactly.
 
-Run the agent as root, loading the file in a subshell so the settings do not remain in your interactive shell:
+If the server uses a self-signed certificate, securely copy only the public certificate to the client and add:
+
+```sh
+IT_INVENTORY_CA_FILE='/root/it-inventory/cert.pem'
+```
+
+Run the agent as root without leaving the token in the interactive shell:
 
 ```bash
-(
+sudo bash -c '
   set -a
-  . /root/.it-inventory-agent.env
+  . /root/it-inventory/agent.env
   set +a
-  python3 /root/asset_agent.py
-)
+  exec python3 /root/it-inventory/asset_agent.py
+'
 ```
 
-For scheduled runs, add `--non-interactive` and configure any required values that the firmware cannot provide, as described below.
+The URL in `IT_INVENTORY_API_URL` must exactly match `INGEST_API_PUBLIC_URL`. Use HTTPS for all non-loopback connections. The token grants write access to inventory; restrict the configuration file, never commit it, and rotate the token on the server and clients if it is exposed.
 
 The collector uses the System Information manufacturer (falling back to the chassis manufacturer) and Product Name. The website displays the manufacturer as **Make** and the product name as **Model**. If the product name is unavailable or a placeholder, the agent prompts for a model; for unattended use, provide `--model` or `IT_INVENTORY_MODEL`. `--model` also overrides a collected product name.
 
