@@ -12,8 +12,9 @@ A web-based IT asset inventory application built with PHP, MariaDB, and Bootstra
 - [System Requirements](#system-requirements)
 - [Installation Guide](#installation-guide)
 - [Usage Guide](#usage-guide)
-- [CSV Format](#csv-format)
+- [Data Management](#data-management)
   - [Device ingestion API and agent](#device-ingestion-api-and-agent)
+  - [CSV Import & Export Format](#csv-import--export-format)
 - [Login Branding](#login-branding)
 - [Inventory Locations](#inventory-locations)
 - [LDAP and Directory Authentication](#ldap-and-directory-authentication)
@@ -595,34 +596,9 @@ Make: Dell, Use Case: Laptop, Location: Main Office
 Assigned To: john.doe, Status: active
 ```
 
-## CSV Format
+## Data Management
 
-### Required Fields
-- Make
-- Model
-- Serial Number or Asset Tag
-- Use Case (must be: Desktop, Laptop, Server, Network Equipment, Storage System, Development)
-- Base Site (Gaithersburg, Boulder, or NCOE)
-- Location
-
-### Optional Fields
-- Property Number
-- Warranty End Date (YYYY-MM-DD format)
-- Excess Date (YYYY-MM-DD format)
-- On Site (Yes/No)
-- Description
-- Assigned To
-- Purchase Date (YYYY-MM-DD format)
-- Purchase Cost (numeric)
-- Vendor
-- Status (active, retired, excess, repair)
-
-### Sample CSV
-```csv
-Make,Model,Serial Number,Property Number,Warranty End Date,Excess Date,Use Case,Base Site,Location,On Site,Description,Assigned To,Purchase Date,Purchase Cost,Vendor,Status
-Dell,OptiPlex 7090,ABC123456789,PROP-001234,2027-12-31,,Desktop,Gaithersburg,Main Office,Yes,Standard desktop computer,John Doe,2023-01-15,899.99,Dell Technologies,active
-HP,ProBook 450,XYZ987654321,PROP-001235,2027-06-30,,Laptop,Boulder,Remote Office 1,No,Standard laptop,Jane Smith,2023-03-20,1299.99,HP Inc,active
-```
+Data Management covers the two ways to add and maintain inventory data: automated device ingestion from authorized clients and CSV import or export for bulk updates and reporting.
 
 ### Device ingestion API and agent
 
@@ -751,6 +727,35 @@ The agent prompts for Use Case, Location, and Base Site; press Enter to use `Des
 If firmware returns a blank value or a placeholder such as `Default string`, the agent prompts for a manufacturer or chassis type when needed, and for a serial number. You may leave the serial number blank and provide an asset tag instead; at least one must be a real, stable identifier. For unattended runs, supply missing values with `--manufacturer`, `--chassis-type`, `--serial-number`, or `--asset-tag`, or through the corresponding `IT_INVENTORY_MANUFACTURER`, `IT_INVENTORY_CHASSIS_TYPE`, `IT_INVENTORY_SERIAL_NUMBER`, and `IT_INVENTORY_ASSET_TAG` environment variables. Protect configuration containing device identifiers.
 
 The API accepts a JSON object containing `manufacturer`, `type`, `serial_number`, `asset_tag`, `model`, `use_case`, `location`, and `site`, plus optional `product_name`, authenticated with `Authorization: Bearer <token>`. A usable `product_name` replaces `model` on creation and updates; the agent sends its chosen model as `product_name` when the collector reports a usable product name. Without it, existing models are preserved for compatibility with older agents. The API creates a missing location and a new inventory item, or updates a matching item's manufacturer, chassis type, and missing identifiers. For Dell manufacturers (`Dell`, `Dell Inc`, `Dell Inc.`, or `Dell Technologies`, case-insensitive), a usable ingested asset tag also replaces the property number on creation and updates. If the tag is missing or the manufacturer is not Dell, the property number is preserved. Existing use case, location, site, and other manually maintained fields are preserved. An identifier already belonging to another item, conflicting identifiers, an inactive location, or a deleted matching item results in HTTP 409; no automatic merge or restoration occurs. Successful creation returns HTTP 201 and `{\"id\": ..., \"result\": \"created\"}`; updates return HTTP 200 and `\"updated\"`. Validation errors return HTTP 422. All successful writes are audited under the configured user.
+
+### CSV Import & Export Format
+
+#### Required Fields
+- Make
+- Model
+- Serial Number or Asset Tag
+- Use Case (must be: Desktop, Laptop, Server, Network Equipment, Storage System, Development)
+- Base Site (Gaithersburg, Boulder, or NCOE)
+- Location
+
+#### Optional Fields
+- Property Number
+- Warranty End Date (YYYY-MM-DD format)
+- Excess Date (YYYY-MM-DD format)
+- On Site (Yes/No)
+- Description
+- Assigned To
+- Purchase Date (YYYY-MM-DD format)
+- Purchase Cost (numeric)
+- Vendor
+- Status (active, retired, excess, repair)
+
+#### Sample CSV
+```csv
+Make,Model,Serial Number,Property Number,Warranty End Date,Excess Date,Use Case,Base Site,Location,On Site,Description,Assigned To,Purchase Date,Purchase Cost,Vendor,Status
+Dell,OptiPlex 7090,ABC123456789,PROP-001234,2027-12-31,,Desktop,Gaithersburg,Main Office,Yes,Standard desktop computer,John Doe,2023-01-15,899.99,Dell Technologies,active
+HP,ProBook 450,XYZ987654321,PROP-001235,2027-06-30,,Laptop,Boulder,Remote Office 1,No,Standard laptop,Jane Smith,2023-03-20,1299.99,HP Inc,active
+```
 
 ## Login Branding
 
