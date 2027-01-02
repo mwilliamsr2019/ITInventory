@@ -324,21 +324,29 @@ sudo systemctl reload nginx
 
 #### Set Secure File Permissions
 ```bash
-# Keep the application readable by the web server
-sudo chown -R www-data:www-data /var/www/it-inventory
+# Keep the application owned by root and readable by the web server group
+sudo chown -R root:www-data /var/www/it-inventory
 
-# Set directory permissions
-find /var/www/it-inventory -type d -exec chmod 755 {} \;
+# Allow directory traversal and read access, but no web-server writes
+sudo find /var/www/it-inventory -type d -exec chmod 750 {} \;
 
-# Set file permissions
-find /var/www/it-inventory -type f -exec chmod 644 {} \;
+# Allow file reads, but no web-server writes
+sudo find /var/www/it-inventory -type f -exec chmod 640 {} \;
 
 # The application does not need a writable uploads directory. CSV and branding
 # uploads use PHP temporary storage; branding images are stored in MariaDB.
-
 ```
 
-The first administrator is provisioned in step 4. Do not delete `setup.php` or `sql/`; future upgrades may need the migration files. The Apache and Nginx examples above deny direct access to SQL, Markdown, text, log, and dot files.
+For native installations, keep the environment file outside the document root:
+
+```bash
+sudo chown root:www-data /etc/it-inventory/it-inventory.env
+sudo chmod 640 /etc/it-inventory/it-inventory.env
+```
+
+Do not deploy `.git/` or `.vscode/` to production. Remove or deny web access to development-only files and directories such as `tests/`, `test.php`, `Dockerfile`, and `compose.yaml`. The `.env.example` file contains no secrets, but should still be denied from HTTP access. Keep `setup.php` for CLI provisioning and upgrades; it refuses web execution. Keep `sql/` for migrations and backups, but deny direct HTTP access. Never make the application tree writable by Apache or Nginx.
+
+The Apache and Nginx examples above deny direct access to SQL, Markdown, text, log, and dot files. Add equivalent rules for the development-only files if they remain in the document root.
 
 ### 7. SSL/TLS Configuration (Production)
 
