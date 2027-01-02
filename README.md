@@ -13,16 +13,20 @@ A web-based IT asset inventory application built with PHP, MariaDB, and Bootstra
 - [Installation Guide](#installation-guide)
 - [Usage Guide](#usage-guide)
 - [CSV Format](#csv-format)
+  - [Device ingestion API and agent](#device-ingestion-api-and-agent)
 - [Login Branding](#login-branding)
 - [Inventory Locations](#inventory-locations)
 - [LDAP and Directory Authentication](#ldap-and-directory-authentication)
 - [Okta and PIV Authentication](okta_piv.md)
-- [Security](#security-considerations)
-- [Security Audit](SECURITY-AUDIT.md)
+- [Security Considerations](#security-considerations)
+  - [Security Audit](SECURITY-AUDIT.md)
 - [Troubleshooting](#troubleshooting-guide)
-- [Device ingestion API and Agent](#device-ingestion-api-and-agent)
+- [Performance Notes](#performance-notes)
 - [Contributing](#contributing)
 - [License](#license)
+- [Support](#support)
+- [Versioning](#versioning)
+- [Important Notes](#important-notes)
 
 ## Features
 
