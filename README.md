@@ -196,7 +196,7 @@ For Okta single sign-on and PIV enforcement, follow [Okta and PIV Authentication
 Create `/etc/apache2/sites-available/it-inventory.conf`:
 ```apache
 <VirtualHost *:80>
-    ServerName inventory.yourdomain.com
+    ServerName website.example.com
     DocumentRoot /var/www/it-inventory
     
     # Security headers
@@ -234,8 +234,9 @@ Create `/etc/apache2/sites-available/it-inventory.conf`:
 
 Enable the site and required modules:
 ```bash
-sudo a2ensite it-inventory
-sudo a2enmod headers
+sudo a2ensite it-inventory.conf
+sudo a2dissite 000-default
+sudo a2enmod headers rewrite
 sudo apache2ctl configtest
 sudo systemctl reload apache2
 ```
