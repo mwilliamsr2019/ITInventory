@@ -561,7 +561,7 @@ The API is disabled until all three server settings are configured:
 
 #### Existing installations
 
-Back up the database, then apply `sql/migrations/2026-12-27-add-asset-ingestion.sql` once using a database account with `ALTER` and `UPDATE` privileges. New installations already include this schema.
+Back up the database, then apply `sql/migrations/2026-12-27-add-asset-ingestion.sql` once using a database account with `ALTER` and `UPDATE` privileges. **New installations already include this schema.**
 
 Find an active user ID:
 
