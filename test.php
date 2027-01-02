@@ -138,6 +138,11 @@ test("addItem method exists", method_exists('Inventory', 'addItem'));
 test("searchItems method exists", method_exists('Inventory', 'searchItems'));
 test("importFromCsv method exists", method_exists('Inventory', 'importFromCsv'));
 test("getItemsForCsv method exists", method_exists('Inventory', 'getItemsForCsv'));
+$csvBooleanParser = new ReflectionMethod(Inventory::class, 'parseCsvBoolean');
+test("CSV on-site value '1' is imported as true", $csvBooleanParser->invoke(null, '1') === true);
+test("CSV on-site value '0' is imported as false", $csvBooleanParser->invoke(null, '0') === false);
+test("CSV on-site value 'yes' is imported as true", $csvBooleanParser->invoke(null, 'yes') === true);
+test("CSV on-site value 'no' is imported as false", $csvBooleanParser->invoke(null, 'no') === false);
 $assetReport = [
     'manufacturer' => 'Dell', 'type' => 'Desktop', 'serial_number' => 'SER-1',
     'asset_tag' => 'Not Specified', 'model' => 'Dell', 'use_case' => 'Desktop',

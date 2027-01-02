@@ -763,7 +763,7 @@ class Inventory {
                 'site' => $row['Base Site'] ?? $row['site'] ?? '',
                 'division' => $row['Division'] ?? $row['division'] ?? '',
                 'location_id' => $locationId,
-                'on_site' => strtolower($row['On Site'] ?? $row['on_site'] ?? 'yes') === 'yes',
+                'on_site' => self::parseCsvBoolean($row['On Site'] ?? $row['on_site'] ?? null),
                 'description' => $row['Description'] ?? $row['description'] ?? '',
                 'assigned_to' => $row['Assigned To'] ?? $row['assigned_to'] ?? '',
                 'purchase_date' => $row['Purchase Date'] ?? $row['purchase_date'] ?? '',
@@ -799,6 +799,15 @@ class Inventory {
         $stmt = $this->db->prepare("SELECT COUNT(*) as count FROM inventory_items WHERE property_number = ?");
         $stmt->execute([$propertyNumber]);
         return $stmt->fetch()['count'] > 0;
+    }
+
+    private static function parseCsvBoolean(mixed $value, bool $default = true): bool {
+        $normalized = strtolower(trim((string)$value));
+        if ($normalized === '') {
+            return $default;
+        }
+
+        return filter_var($normalized, FILTER_VALIDATE_BOOLEAN, FILTER_NULL_ON_FAILURE) ?? false;
     }
     
     private function getLocationIdByName($locationName) {

@@ -377,8 +377,16 @@ Directory roles and the built-in **Administrators** and **Viewers** group affili
 Existing databases are upgraded automatically when the application database user has `ALTER` permission. Otherwise, apply `sql/migrations/2026-12-20-add-directory-group-roles.sql` with an appropriately privileged account before deploying. The connection test verifies the bind only, not group membership or mappings.
 
 #### Initial Access
-1. Provision an administrator using `php setup.php` from the server CLI.
-2. Navigate to your installation URL: `https://inventory.yourdomain.com/login.php`.
+1. From the application directory, provision an administrator using `sudo php setup.php` from the server CLI.
+   ```text
+   tester@website:/var/www/it-inventory$ sudo php setup.php
+   IT Inventory Management System - Administrator Provisioning
+   ===========================================================
+
+   No active administrator account exists. Create the first administrator.
+   Username:
+   ```
+2. Navigate to your installation URL: `https://website.example.com/login.php`.
 3. Sign in with the credentials entered during provisioning.
 
 #### Security Checklist for New Installations
