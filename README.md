@@ -13,7 +13,8 @@ A web-based IT asset inventory application built with PHP, MariaDB, and Bootstra
 - [Installation Guide](#installation-guide)
 - [Usage Guide](#usage-guide)
 - [CSV Format](#csv-format)
-- [Login Branding and Locations](#login-branding-and-locations)
+- [Login Branding](#login-branding)
+- [Inventory Locations](#inventory-locations)
 - [LDAP and Directory Authentication](#ldap-and-directory-authentication)
 - [Okta and PIV Authentication](okta_piv.md)
 - [Security](#security-considerations)
@@ -40,7 +41,7 @@ A web-based IT asset inventory application built with PHP, MariaDB, and Bootstra
 - Administrators can configure Okta OIDC from User Management; the client secret is encrypted in the database.
 - Admin, manager, user, and read-only viewer roles; user management and directory settings are admin-only.
 - Optional AD/LDAP administrator and viewer group mappings assign roles at sign-in.
-- **New:** Administrators can add a login banner and optional branding image. See [Login Branding and Locations](#login-branding-and-locations).
+- **New:** Administrators can add a login banner and optional branding image. See [Login Branding](#login-branding).
 - Database-backed sessions with a configurable timeout.
 
 ### CSV Import and Export
@@ -747,13 +748,19 @@ If firmware returns a blank value or a placeholder such as `Default string`, the
 
 The API accepts a JSON object containing `manufacturer`, `type`, `serial_number`, `asset_tag`, `model`, `use_case`, `location`, and `site`, plus optional `product_name`, authenticated with `Authorization: Bearer <token>`. A usable `product_name` replaces `model` on creation and updates; the agent sends its chosen model as `product_name` when the collector reports a usable product name. Without it, existing models are preserved for compatibility with older agents. The API creates a missing location and a new inventory item, or updates a matching item's manufacturer, chassis type, and missing identifiers. For Dell manufacturers (`Dell`, `Dell Inc`, `Dell Inc.`, or `Dell Technologies`, case-insensitive), a usable ingested asset tag also replaces the property number on creation and updates. If the tag is missing or the manufacturer is not Dell, the property number is preserved. Existing use case, location, site, and other manually maintained fields are preserved. An identifier already belonging to another item, conflicting identifiers, an inactive location, or a deleted matching item results in HTTP 409; no automatic merge or restoration occurs. Successful creation returns HTTP 201 and `{\"id\": ..., \"result\": \"created\"}`; updates return HTTP 200 and `\"updated\"`. Validation errors return HTTP 422. All successful writes are audited under the configured user.
 
-## Login branding and locations
+## Login Branding
 
 Administrators can set optional login banner text and upload or remove a branding image under **Administration > Login Branding**. Images must be PNG, JPEG, GIF, or WebP, at most 1 MB, 4096 pixels per side, and 10 megapixels. Text is displayed as plain text above the sign-in form.
 
-On inventory add and edit forms, select an existing location or type a new one. Names are trimmed and matched case-insensitively; an existing name is reused instead of creating a duplicate. Locations are saved when the inventory item is saved.
+Branding images are stored in MariaDB; the application does not need a branding upload directory or write access to the application tree.
 
-For existing installations, back up the database and apply `sql/migrations/2026-12-27-login-branding-locations.sql` before deploying these changes. The migration renames `Remote Office 1` to `Remote Office`, preserving inventory assignments, and removes `Remote Office 2` if unused; if assigned, it is made inactive to preserve those assignments. If the migration reports duplicate location names under case-insensitive comparison, resolve the duplicates and their inventory references before retrying. New installations include the schema and updated default locations.
+## Inventory Locations
+
+On the inventory add and edit forms, select an active location or type a new one. Location names are trimmed and matched case-insensitively; an existing name is reused instead of creating a duplicate. A new location is saved when the inventory item is saved. Inactive locations remain available when editing an item that already uses one, so existing assignments are preserved.
+
+### Existing installations
+
+Back up the database and apply `sql/migrations/2026-12-27-login-branding-locations.sql` before deploying the login branding and location changes. This migration creates the login branding table, renames `Remote Office 1` to `Remote Office` while preserving inventory assignments, and removes `Remote Office 2` if unused. If `Remote Office 2` is assigned, it is made inactive instead of being deleted. If the migration reports duplicate location names under case-insensitive comparison, resolve the duplicates and their inventory references before retrying. **New installations include the schema and updated default locations.**
 
 ## LDAP and Directory Authentication
 
